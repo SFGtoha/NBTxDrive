@@ -1,0 +1,20 @@
+# NbtXDrive
+
+[Русский](README.ru.md) · [Compatibility](COMPATIBILITY.md)
+
+A standalone iDrive Multimedia plugin for the tested BMW F15 with NBT. The menu reads DSC and LMV on entry and offers xDrive ON and OFF. This is a local beta.
+
+## Windows installer
+
+1. Enable SSH to your NBT independently and connect the PC. This can be done without a paid tool. SSH enablement is outside this project's scope.
+2. Run `NbtXDrive-Installer.exe` on Windows with the OpenSSH Client feature enabled. Select `check`, enter the NBT IPv4 address and authenticate in the SSH console. Verify the host fingerprint on first connection.
+3. Attach the displayed DSC, LMV and EGS IDs to a compatibility issue. With EDIABAS or ISTA, read control-unit identification for those same modules and report the software IDs when available.
+4. Select `install` to repeat the compatibility check and install the plugin. Restart iDrive after success. The installer checks ECU IDs. Confirm the head unit is NBT before installing.
+5. Select `rollback` to restore the previous plugin after an upgrade, then restart iDrive. A fresh installation has no previous plugin to restore.
+6. Select `logs` to download the NbtXDrive check log and the two most recent switch logs as a text file. Review the file before attaching it. Restarting NBT can clear these RAM logs.
+
+## Known behavior
+
+The tested OFF command can trigger a stability warning. A test-mode warning and transient change in vehicle behavior were observed once. The cause remains open. See the matrix for the tested configuration.
+
+See [LICENSE](LICENSE) and [NOTICE](NOTICE.md).

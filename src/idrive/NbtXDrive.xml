@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pluginApps>
+  <pluginApp applicationType="Multimedia" applicationWeight="202" text="xDrive">
+    <entryButton id="1" action="2" model="3"/>
+    <actions>
+      <hmiAction id="2" target="10"/>
+      <raAction id="17"/>
+      <raAction id="18"/>
+    </actions>
+    <models>
+      <textIdModel id="3" textId="1" preinst="false"/>
+      <textIdModel id="4" textId="8" preinst="false"/>
+      <textIdModel id="19" textId="7" preinst="false"/>
+      <textIdModel id="8" textId="5" preinst="false"/>
+      <textIdModel id="6" textId="3" preinst="false"/>
+      <textIdModel id="7" textId="4" preinst="false"/>
+    </models>
+    <hmiStates>
+      <hmiState id="10" textModel="3" text="xDrive">
+        <components>
+          <label id="12" model="4" text="Status: Checking..."><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <button id="15" action="18" model="7" text="xDrive ON"/>
+          <button id="14" action="17" model="6" text="xDrive OFF"/>
+          <label id="16" model="8" text="Engine running, speed 0"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="21" model="19" text="Selector in P"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+        </components>
+      </hmiState>
+    </hmiStates>
+  </pluginApp>
+</pluginApps>

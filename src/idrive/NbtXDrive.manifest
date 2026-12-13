@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+  <name>NbtXDrive</name>
+  <type>App</type>
+  <file>{pluginDir}/libNbtXDrive.so</file>
+  <config>
+    <autoStart>yes</autoStart>
+    <dependencies>
+      <pluginAppConnector>
+        <type>Etch</type>
+        <id>214</id>
+        <asyncCallbacks>yes</asyncCallbacks>
+      </pluginAppConnector>
+    </dependencies>
+    <parameters>
+      <DescFile>{pluginDir}/NbtXDrive.xml</DescFile>
+      <TextDBFile>{pluginDir}/NbtXDrive_ALL_Texts.zip</TextDBFile>
+      <ImageDBFile>{pluginDir}/NbtXDrive_ALL_Images.zip</ImageDBFile>
+    </parameters>
+  </config>
+</plugin>
