@@ -2,7 +2,7 @@ set -eu
 export LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib
 root=/var/opt/hmi/data/rw
 plugin=$root/Plugins/NbtXDrive
-backup=$root/NbtXDrive-installer-backup
+legacy_backup=$root/NbtXDrive-installer-backup
 stage=$root/NbtXDrive-installer-stage
 tmp=/fs/ram3/nbt-xdrive-installer
 case "$1" in
@@ -16,22 +16,10 @@ logs)
 esac
 mkdir "$tmp" || exit 1
 trap 'rm -rf /fs/ram3/nbt-xdrive-installer' EXIT
-if test "$1" = rollback; then
-    test -d "$backup" && test -d "$plugin" && test ! -e "$stage"
-    mv "$plugin" "$stage"
-    if mv "$backup" "$plugin"; then
-        mv "$stage" "$backup"
-        echo 'Previous plugin restored. Restart iDrive.'
-    else
-        mv "$stage" "$plugin"
-        exit 1
-    fi
-    exit 0
-fi
 if test "$1" = uninstall; then
     test ! -e "$stage"
-    rm -rf "$plugin" "$backup"
-    echo 'Plugin and installer backup removed. Restart iDrive.'
+    rm -rf "$plugin" "$legacy_backup"
+    echo 'Plugin removed. Restart iDrive.'
     exit 0
 fi
 cd "$tmp"
@@ -58,14 +46,11 @@ else
 fi
 case "$1" in install|install-confirmed) ;; *) exit 0 ;; esac
 test -d "$root/Plugins" && test ! -e "$stage"
+if test -e "$plugin"; then
+    echo 'NbtXDrive is already installed. Uninstall it before installing another release.'
+    exit 4
+fi
 mkdir "$stage"
 cp -p libNbtXDrive.so nbt_xdrive_check nbt_xdrive_switch NbtXDrive.xml NbtXDrive.manifest NbtXDrive_ALL_Texts.zip NbtXDrive_ALL_Images.zip "$stage/"
-if test -e "$plugin"; then
-    test ! -e "$backup" || mv "$backup" "$tmp/older-backup"
-    mv "$plugin" "$backup"
-fi
-if ! mv "$stage" "$plugin"; then
-    if test -d "$backup" && test ! -e "$plugin"; then mv "$backup" "$plugin"; fi
-    exit 1
-fi
+mv "$stage" "$plugin"
 echo 'Installed. Restart iDrive.'
