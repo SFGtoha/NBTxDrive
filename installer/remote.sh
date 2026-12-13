@@ -36,14 +36,21 @@ chmod 755 libNbtXDrive.so nbt_xdrive_check nbt_xdrive_switch
 chmod 644 NbtXDrive.xml NbtXDrive.manifest NbtXDrive_ALL_Texts.zip NbtXDrive_ALL_Images.zip
 ./nbt_xdrive_check > "$tmp/check.txt" 2>&1 || true
 grep -E '^XDRIVE (DSC|LMV|EGS) [[:xdigit:]]{6}$' "$tmp/check.txt" || true
-if ! grep -qx 'XDRIVE DSC 0F1BD0' "$tmp/check.txt" ||
-   ! grep -qx 'XDRIVE LMV 0F1480' "$tmp/check.txt" ||
-   ! grep -qx 'XDRIVE EGS 0F14B0' "$tmp/check.txt"; then
-    echo 'Compatibility not verified. Installation blocked.'
-    exit 2
+for ecu in DSC LMV EGS; do
+    if ! grep -Eq "^XDRIVE $ecu [[:xdigit:]]{6}$" "$tmp/check.txt"; then
+        echo 'Identification incomplete. Installation blocked.'
+        exit 2
+    fi
+done
+if grep -qx 'XDRIVE DSC 0F1BD0' "$tmp/check.txt" &&
+   grep -qx 'XDRIVE LMV 0F1480' "$tmp/check.txt" &&
+   grep -qx 'XDRIVE EGS 0F14B0' "$tmp/check.txt"; then
+    echo 'ECU IDs match the tested F15 configuration.'
+else
+    echo 'This ECU combination has not been tested. Proceed at your own risk.'
+    test "$1" = install-confirmed || exit 3
 fi
-echo 'ECU IDs match the tested F15 configuration.'
-test "$1" = install || exit 0
+case "$1" in install|install-confirmed) ;; *) exit 0 ;; esac
 test -d "$root/Plugins" && test ! -e "$stage"
 mkdir "$stage"
 cp -p libNbtXDrive.so nbt_xdrive_check nbt_xdrive_switch NbtXDrive.xml NbtXDrive.manifest NbtXDrive_ALL_Texts.zip NbtXDrive_ALL_Images.zip "$stage/"

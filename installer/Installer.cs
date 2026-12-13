@@ -25,7 +25,7 @@ static class Installer
     {
         string script = ReadResource("remote.sh");
         string command = "sh -c '" + script.Replace("'", "'\\''") + "' nbt-xdrive " + action;
-        bool upload = action == "check" || action == "install";
+        bool upload = action == "check" || action == "install" || action == "install-confirmed";
         var options = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"OpenSSH\ssh.exe"));
         options.Arguments = "-o ConnectTimeout=10 -o HostKeyAlgorithms=+ssh-rsa -o StrictHostKeyChecking=ask -T root@" + host + " " + Quote(command);
         options.UseShellExecute = false;
@@ -76,7 +76,15 @@ static class Installer
             IPAddress address;
             if (!IPAddress.TryParse(host, out address) || address.AddressFamily != AddressFamily.InterNetwork)
                 throw new ArgumentException("Enter an IPv4 address.");
-            return Run(action, address.ToString());
+            int result = Run(action, address.ToString());
+            if (action != "install" || result != 3 || Console.IsInputRedirected) return result;
+            Console.Write("Type I CONFIRM and press Enter to continue, or press Enter to cancel: ");
+            if (Console.ReadLine() != "I CONFIRM")
+            {
+                Console.WriteLine("Cancelled. No plugin was installed.");
+                return 0;
+            }
+            return Run("install-confirmed", address.ToString());
         }
         catch (Exception error)
         {
