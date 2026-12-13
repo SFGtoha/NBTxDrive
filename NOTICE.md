@@ -9,3 +9,7 @@ The MOST/DSI client derives from NBT-AAD under the PolyForm Noncommercial Licens
 Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)
 
 The Windows installer invokes the system-provided OpenSSH client. The package does not bundle OpenSSH, BMW HMI libraries, the QNX SDK or EDIABAS files. The top-level LICENSE follows the upstream PolyForm Noncommercial terms. Confirm the author's preferred attribution for the new code before publishing.
+
+## iDriveDeck
+
+The xDrive switching approach was adapted from [iDriveDeck by inotbarnacle](https://github.com/inotbarnacle/iDriveDeck). Before public release, verify the upstream license and whether any copied or translated implementation requires additional notices or permissions.
