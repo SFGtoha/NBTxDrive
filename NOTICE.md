@@ -12,4 +12,4 @@ The Windows installer invokes the system-provided OpenSSH client. The package do
 
 ## iDriveDeck
 
-The xDrive switching approach was adapted from [iDriveDeck by inotbarnacle](https://github.com/inotbarnacle/iDriveDeck). Before public release, verify the upstream license and whether any copied or translated implementation requires additional notices or permissions.
+The xDrive switching approach was adapted from [iDriveDeck by inotbarnacle](https://github.com/inotbarnacle/iDriveDeck). The upstream native xDrive source is covered by the MIT license in [source/LICENSE](https://github.com/inotbarnacle/iDriveDeck/blob/9c947a55efd6a197d061fc9aa2828380d62a6ebb/source/LICENSE). Its copyright and permission notice are preserved in [LICENSE.iDriveDeck](LICENSE.iDriveDeck) and should accompany release packages.
