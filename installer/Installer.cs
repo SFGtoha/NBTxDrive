@@ -65,10 +65,10 @@ static class Installer
         }
         try
         {
-            Console.WriteLine("NbtXDrive | check / install / rollback / logs");
+            Console.WriteLine("NbtXDrive | check / install / rollback / uninstall / logs");
             Console.Write("Action: ");
             string action = Console.ReadLine();
-            if (action != "check" && action != "install" && action != "rollback" && action != "logs")
+            if (action != "check" && action != "install" && action != "rollback" && action != "uninstall" && action != "logs")
                 return 2;
             Console.Write("NBT IPv4 [169.254.199.99]: ");
             string host = Console.ReadLine();
@@ -76,6 +76,12 @@ static class Installer
             IPAddress address;
             if (!IPAddress.TryParse(host, out address) || address.AddressFamily != AddressFamily.InterNetwork)
                 throw new ArgumentException("Enter an IPv4 address.");
+            if (action == "uninstall")
+            {
+                if (Console.IsInputRedirected) return 2;
+                Console.Write("Restore xDrive ON before uninstalling. Type UNINSTALL to remove the plugin and its installer backup, or press Enter to cancel: ");
+                if (Console.ReadLine() != "UNINSTALL") return 0;
+            }
             int result = Run(action, address.ToString());
             if (action != "install" || result != 3 || Console.IsInputRedirected) return result;
             Console.Write("Type I CONFIRM and press Enter to continue, or press Enter to cancel: ");

@@ -13,6 +13,8 @@ A standalone iDrive Multimedia plugin for the tested BMW F15 with NBT. The menu 
 5. Select `rollback` to restore the previous plugin after an upgrade, then restart iDrive. A fresh installation has no previous plugin to restore.
 6. Select `logs` to download the NbtXDrive check log and the two most recent switch logs as a text file. Review the file before attaching it. Restarting NBT can clear these RAM logs.
 
+To uninstall, restore xDrive ON first, then choose `uninstall` and type `UNINSTALL`. This removes the menu plugin and its installer backup. Restart iDrive afterward.
+
 ## Known behavior
 
 The tested OFF command can trigger a stability warning. A test-mode warning and transient change in vehicle behavior were observed once. The cause remains open. See the matrix for the tested configuration.

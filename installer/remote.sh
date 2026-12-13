@@ -28,6 +28,12 @@ if test "$1" = rollback; then
     fi
     exit 0
 fi
+if test "$1" = uninstall; then
+    test ! -e "$stage"
+    rm -rf "$plugin" "$backup"
+    echo 'Plugin and installer backup removed. Restart iDrive.'
+    exit 0
+fi
 cd "$tmp"
 cat > payload.tar
 tar -xf payload.tar
