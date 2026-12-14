@@ -6,10 +6,20 @@ legacy_backup=$root/NbtXDrive-installer-backup
 stage=$root/NbtXDrive-installer-stage
 tmp=/fs/ram3/nbt-xdrive-installer
 case "$1" in
+reboot)
+    mkdir "$tmp" || exit 1
+    trap 'rm -rf /fs/ram3/nbt-xdrive-installer' EXIT
+    cat > "$tmp/nbt_reset"
+    chmod 700 "$tmp/nbt_reset"
+    cd "$tmp"
+    ./nbt_reset -n
+    ./nbt_reset
+    exit 0 ;;
 logs)
     for name in check.log switch.log switch.prev.log; do
         file=/fs/ram3/nbt-xdrive-$name
-        printf '\n=== %s ===\n' "$name"
+        echo
+        echo "=== $name ==="
         if test -f "$file"; then tail -c 65536 "$file"; else echo '(missing)'; fi
     done
     exit 0 ;;

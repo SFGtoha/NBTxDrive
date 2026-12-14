@@ -13,3 +13,9 @@ The Windows installer invokes the system-provided OpenSSH client. The package do
 ## iDriveDeck
 
 The xDrive switching approach was adapted from [iDriveDeck by inotbarnacle](https://github.com/inotbarnacle/iDriveDeck). The upstream native xDrive source is covered by the MIT license in [source/LICENSE](https://github.com/inotbarnacle/iDriveDeck/blob/9c947a55efd6a197d061fc9aa2828380d62a6ebb/source/LICENSE). Its copyright and permission notice are preserved in [LICENSE.iDriveDeck](LICENSE.iDriveDeck) and should accompany release packages.
+
+## Windows GUI and reboot helper
+
+The GUI bundles Python, Tcl/Tk, Paramiko and its dependencies through PyInstaller. Their notices accompany the GUI package.
+
+The separate nbt_reset helper is from valinet/nbt-aacp (Copyright (C) 2026 Valentin Radu), GPL-3.0-only. Its source, header and license are in installer/reboot. Build it with QNX SDP 6.5 x86: qcc -V4.4.2,gcc_ntox86 -O2 nbt_reset.c -o nbt_reset -lsocket.

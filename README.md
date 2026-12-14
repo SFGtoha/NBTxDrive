@@ -19,3 +19,7 @@ To uninstall, restore xDrive ON first, then choose `uninstall` and type `UNINSTA
 The tested OFF command can trigger a stability warning. A test-mode warning and transient change in vehicle behavior were observed once. The cause remains open. See the matrix for the tested configuration.
 
 See [LICENSE](LICENSE) and [NOTICE](NOTICE.md).
+
+## Graphical installer
+
+The GUI uses its built-in SSH client. Enter the NBT address and root password, then choose Check compatibility, Install, Uninstall, Save logs, or Reboot HU. Restart requires confirmation and disconnects SSH while iDrive restarts. GUI releases use their own package version; the unchanged plugin still displays v0.1.0-beta.
