@@ -1,6 +1,6 @@
 # NbtXDrive
 
-[Русский](README.ru.md) · [Compatibility](COMPATIBILITY.md)
+[Русский](README.ru.md) · [Compatibility](COMPATIBILITY.md) · [Report compatibility](https://github.com/SFGtoha/NBTxDrive/issues/new?template=compatibility.yml)
 
 A standalone iDrive Multimedia plugin for the tested BMW F15 with NBT. The menu reads DSC and LMV on entry and offers xDrive ON and OFF. This is a local beta.
 

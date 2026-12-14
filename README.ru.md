@@ -1,6 +1,6 @@
 # NbtXDrive
 
-[English](README.md) · [Матрица совместимости](COMPATIBILITY.md)
+[English](README.md) · [Матрица совместимости](COMPATIBILITY.md) · [Отправить отчёт о совместимости](https://github.com/SFGtoha/NBTxDrive/issues/new?template=compatibility.yml)
 
 Отдельный плагин для меню «Мультимедиа» BMW F15 с NBT. При входе читает DSC и LMV и показывает статус. Доступны кнопки xDrive ON и OFF. Это локальная бета-сборка.
 
