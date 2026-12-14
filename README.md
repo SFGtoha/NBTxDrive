@@ -4,6 +4,8 @@
 
 A standalone iDrive Multimedia plugin for the tested BMW F15 with NBT. The menu reads DSC and LMV on entry and offers xDrive ON and OFF. This is a local beta.
 
+![NBTxDrive menu on the BMW F15 iDrive screen](images/f15-idrive-xdrive.png)
+
 ## Windows installer
 
 1. Enable SSH to your NBT independently and connect the PC. This can be done without a paid tool. SSH enablement is outside this project's scope.
