@@ -1,10 +1,11 @@
 name: Compatibility report / Совместимость
-description: Share your BMW NBT configuration and NBTxDrive test results.
+description: Report compatibility with the original BMW NBT.
 title: "Compatibility: BMW <model> <year>"
 body:
   - type: markdown
     attributes:
       value: |
+        This project supports the original BMW NBT head unit only.
         Use **Check compatibility** in the Windows installer and copy the DSC, LMV and EGS IDs.
         Reports from cars where you only ran Check are welcome. Use "Unknown" for an unreadable ID.
         Remove VIN, SSH credentials and other private data from logs before attaching them.
@@ -15,20 +16,10 @@ body:
       placeholder: BMW X5 F15, 2014
     validations:
       required: true
-  - type: dropdown
-    id: head_unit
-    attributes:
-      label: Head unit
-      options:
-        - Original NBT
-        - NBT Evo
-        - Other or unsure
-    validations:
-      required: true
   - type: input
     id: nbt_version
     attributes:
-      label: Head unit software version
+      label: Original NBT software version
       placeholder: NBT_M15392A
   - type: input
     id: installer_version
@@ -84,5 +75,7 @@ body:
     attributes:
       label: Privacy
       options:
+        - label: My vehicle has the original BMW NBT head unit.
+          required: true
         - label: I checked this report and any attachments for private data.
           required: true
