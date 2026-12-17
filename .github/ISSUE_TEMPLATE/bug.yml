@@ -1,0 +1,64 @@
+name: Bug report / Сообщить об ошибке
+description: Installer or iDrive issue / Ошибка установщика или меню iDrive
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For compatibility questions, use the [compatibility form](https://github.com/SFGtoha/NBTxDrive/issues/new?template=compatibility.yml).
+        Для проверки совместимости заполните [другую форму](https://github.com/SFGtoha/NBTxDrive/issues/new?template=compatibility.yml).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did the problem occur? / Где возникла ошибка?
+      options:
+        - Download or launch / Скачивание или запуск
+        - SSH connection / Подключение по SSH
+        - Check compatibility / Проверка совместимости
+        - Install or Uninstall / Установка или удаление
+        - Reboot HU / Перезапуск NBT
+        - iDrive menu or status / Меню или статус в iDrive
+        - Mode change / Переключение режима
+        - Save logs / Сохранение логов
+        - Other / Другое
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Installer and plugin versions / Версии установщика и плагина
+      description: Use the ZIP name and iDrive footer if available. / Смотрите имя ZIP и подпись в меню iDrive. Если версия неизвестна, укажите Unknown.
+      placeholder: Windows 11, installer v0.1.2-beta, plugin v0.1.0-beta
+    validations:
+      required: true
+  - type: input
+    id: vehicle
+    attributes:
+      label: BMW model, year and NBT version / Модель BMW, год и версия NBT
+      placeholder: X5 F15, 2014, NBT_M15392A
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do? / Что вы делали?
+      description: List the steps leading up to the problem. / Перечислите действия до появления ошибки.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual result / Ожидаемый и фактический результат
+      description: Include the exact error or status shown. / Скопируйте текст ошибки или укажите статус в меню.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots / Логи и снимки экрана
+      description: Use Save logs before rebooting if possible. / По возможности сохраните журнал через Save logs до перезапуска.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Public report / Публичный отчёт
+      options:
+        - label: I removed passwords, VIN and personal data from the report and attachments. / Я убрал пароли, VIN и личные данные из отчёта и вложений.
+          required: true

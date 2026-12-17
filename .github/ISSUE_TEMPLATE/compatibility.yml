@@ -1,10 +1,15 @@
 name: Compatibility report / Совместимость
-description: Report compatibility with the original BMW NBT.
+description: Original BMW NBT only / Проверка совместимости штатной NBT
 title: "Compatibility: BMW <model> <year>"
 body:
   - type: markdown
     attributes:
       value: |
+        [Скачать установщик / Download installer](https://github.com/SFGtoha/NBTxDrive/releases) · [Инструкция](https://github.com/SFGtoha/NBTxDrive/blob/main/README.ru.md)
+
+        Нажмите **Check compatibility** и скопируйте три ID. Установка для отчёта не требуется.
+        Для отсутствующего ID укажите `Unknown`. Удалите VIN, пароли и личные данные.
+
         This project supports the original BMW NBT head unit only.
         Use **Check compatibility** in the Windows installer and copy the DSC, LMV and EGS IDs.
         Reports from cars where you only ran Check are welcome. Use "Unknown" for an unreadable ID.
@@ -12,19 +17,19 @@ body:
   - type: input
     id: vehicle
     attributes:
-      label: BMW model, chassis and build year
+      label: BMW model, chassis and build year / Модель, кузов и год
       placeholder: BMW X5 F15, 2014
     validations:
       required: true
   - type: input
     id: nbt_version
     attributes:
-      label: Original NBT software version
+      label: Original NBT software version / Версия ПО NBT
       placeholder: NBT_M15392A
   - type: input
     id: installer_version
     attributes:
-      label: NBTxDrive installer release
+      label: NBTxDrive installer release / Версия установщика
       placeholder: v0.1.2-beta
     validations:
       required: true
@@ -52,30 +57,30 @@ body:
   - type: dropdown
     id: result
     attributes:
-      label: Result on your car
+      label: Result on your car / Результат
       options:
-        - Compatibility check only
-        - Installed and opened the menu
-        - Tested switching both ways
-        - Encountered a problem
+        - Compatibility check only / Только проверка
+        - Installed and opened the menu / Установил и открыл меню
+        - Tested switching both ways / Проверил оба режима
+        - Encountered a problem / Возникла проблема
     validations:
       required: true
   - type: textarea
     id: details
     attributes:
-      label: What happened
-      description: Describe what you tried, the status shown, and any warnings or errors. If you tested switching, include the status after returning to xDrive ON.
+      label: What happened / Что произошло
+      description: Укажите действия, ошибки и статус после возврата в ON, если проверяли. / Include steps, errors and status after restoring ON if tested.
   - type: textarea
     id: logs
     attributes:
-      label: Diagnostic logs
-      description: If available, use Save logs in the installer and attach the reviewed file here.
+      label: Diagnostic logs / Журналы
+      description: Приложите файл Save logs и текст ошибки из окна. / Attach the reviewed Save logs file and any error text from the window.
   - type: checkboxes
     id: privacy
     attributes:
       label: Privacy
       options:
-        - label: My vehicle has the original BMW NBT head unit.
+        - label: My vehicle has the original BMW NBT head unit. / У меня штатная NBT.
           required: true
-        - label: I checked this report and any attachments for private data.
+        - label: I checked this report and any attachments for private data. / Я проверил отчёт и файлы на наличие личных данных.
           required: true
