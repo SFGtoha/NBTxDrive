@@ -1,3 +1,4 @@
+#include "compatibility.hpp"
 #include "most/client.hpp"
 #include <stdio.h>
 #include <string.h>
@@ -96,10 +97,11 @@ int changeMode(bool enable) {
     const unsigned read = 0x22;
     const std::vector<uint8_t> dsc = exchange(most, target, 0x29, read, 0xF150);
     const std::vector<uint8_t> lmv = exchange(most, target, 0x19, read, 0xF150);
-    const uint8_t dscId[] = {0x62, 0xF1, 0x50, 0x0F, 0x1B, 0xD0};
-    const uint8_t lmvId[] = {0x62, 0xF1, 0x50, 0x0F, 0x14, 0x80};
-    if (dsc != std::vector<uint8_t>(dscId, dscId + sizeof(dscId)) ||
-        lmv != std::vector<uint8_t>(lmvId, lmvId + sizeof(lmvId))) {
+    const std::vector<uint8_t> egs = exchange(most, target, 0x18, read, 0xF150);
+    const unsigned lmvId = softwareId(lmv, 3);
+    const char* resultStatus = compatibility(softwareId(dsc, 3), lmvId, softwareId(egs, 3));
+    printf("XDRIVE STATUS %s\n", resultStatus);
+    if (strcmp(resultStatus, "Verified") != 0) {
         puts("XDRIVE ACTION unsupported"); fflush(stdout); _exit(2);
     }
     struct timespec begin, now;
@@ -137,7 +139,7 @@ int changeMode(bool enable) {
             (enable ? f[3] == 1 && l[5] == 0x20 :
                       f[3] == 0 && (l[5] == 0x28 || l[5] == 0x70 || l[5] == 0xE8));
         if (expectedState || attempt == 2) {
-            puts("XDRIVE LMV 0F1480");
+            printf("XDRIVE LMV %06X\n", lmvId);
             if (gotDsc) printf("XDRIVE DSC_LMV_FUNCTION %02X\n", f[3]);
             if (gotLmv) printf("XDRIVE QUALIFIER %02X\n", l[5]);
             printf("XDRIVE ACTION %s\n", accepted ? (expectedState ? "accepted" : "unconfirmed") : "no-ack");

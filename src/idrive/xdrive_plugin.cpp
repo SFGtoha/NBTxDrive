@@ -91,10 +91,10 @@ bool runWorker(const char* tool,const char* log,const char* rc) {
 
 const unsigned kXdriveModeModel=4;
 
-unsigned xdriveMode(int status,unsigned lmv,unsigned function,unsigned qualifier,const char* action) {
+unsigned xdriveMode(int status,unsigned function,unsigned qualifier,const char* action) {
     if(!strcmp(action,"blocked"))return 12;
     if(!strcmp(action,"unsupported"))return 13;
-    if(status==0&&lmv==0x0F1480&&function<=0xFF){
+    if(status==0&&function<=0xFF){
         if(function==1&&qualifier==0x20)return 15;
         if(function==0&&(qualifier==0x28||qualifier==0x70||qualifier==0xE8))return 14;
         if(function==0&&qualifier==0xE0)return 10;
@@ -123,20 +123,23 @@ public:
         fscanf(rc,"%d",&status);
         fclose(rc);
         unsigned mode=9;
-        unsigned function=0x100, lmv=0, qualifier=0x100;
+        unsigned function=0x100, qualifier=0x100;
         char action[24]="";
+        char compatibility[32]="";
         {
             FILE* log=fopen(logPath,"r");
             char line[256];
             while(log&&fgets(line,sizeof(line),log)){
                 unsigned value;
-                if(sscanf(line,"XDRIVE LMV %x",&value)==1)lmv=value;
+                if(sscanf(line,"XDRIVE STATUS %31[^\r\n]",compatibility)==1)continue;
                 if(sscanf(line,"XDRIVE QUALIFIER %x",&value)==1)qualifier=value;
                 if(sscanf(line,"XDRIVE DSC_LMV_FUNCTION %x",&value)==1)function=value;
                 if(sscanf(line,"XDRIVE ACTION %23s",action)==1)continue;
             }
             if(log)fclose(log);
-            mode=xdriveMode(status,lmv,function,qualifier,action);
+            if(!strcmp(compatibility,"Verified"))mode=xdriveMode(status,function,qualifier,action);
+            else if(!strcmp(compatibility,"Diagnostic only"))mode=13;
+            else mode=17;
         }
         g_sysApp->updateModel(kXdriveModeModel,bmw::TextID(mode));
     }

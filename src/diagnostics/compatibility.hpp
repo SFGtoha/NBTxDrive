@@ -1,0 +1,36 @@
+#ifndef NBT_XDRIVE_COMPATIBILITY_HPP
+#define NBT_XDRIVE_COMPATIBILITY_HPP
+
+#include <stddef.h>
+#include <stdint.h>
+#include <vector>
+
+namespace xdrive {
+struct Configuration {
+    unsigned dsc, lmv, egs;
+};
+
+// Only add complete combinations verified on the vehicle.
+static const Configuration verified[] = {
+    {0x0F1BD0, 0x0F1480, 0x0F14B0}, // X5 F15 2014, NBT_M15392A
+};
+
+inline unsigned softwareId(const std::vector<uint8_t>& data, size_t offset = 0) {
+    if (data.size() < offset + 3 || data.size() > offset + 7) return 0;
+    const size_t start = data.size() - 3;
+    for (size_t i = offset; i < start; ++i)
+        if (data[i] != 0) return 0;
+    const unsigned id = (data[start] << 16) | (data[start + 1] << 8) | data[start + 2];
+    return id == 0xFFFFFF ? 0 : id;
+}
+
+inline const char* compatibility(unsigned dsc, unsigned lmv, unsigned egs) {
+    if (!dsc || !lmv || !egs) return "Identification failed";
+    for (size_t i = 0; i < sizeof(verified) / sizeof(verified[0]); ++i) {
+        const Configuration& row = verified[i];
+        if (row.dsc == dsc && row.lmv == lmv && row.egs == egs) return "Verified";
+    }
+    return "Diagnostic only";
+}
+}
+#endif

@@ -1,3 +1,4 @@
+#include "compatibility.hpp"
 #ifndef NBT_XDRIVE_CHECK_HPP
 #define NBT_XDRIVE_CHECK_HPP
 
@@ -83,13 +84,13 @@ int check() {
     if (!target) { puts("XDRIVE no MOST diagnostic tunnel"); fflush(stdout); _exit(2); }
     const unsigned addresses[] = {0x29, 0x19, 0x18};
     const char* const names[] = {"DSC", "LMV", "EGS"};
+    unsigned ids[3];
     for (unsigned i = 0; i < 3; ++i) {
-        const std::vector<uint8_t> id = readDid(most, target, addresses[i], 0xF150);
-        bool valid = id.size() >= 3 && id.size() <= 7;
-        for (size_t j = 0; valid && j + 3 < id.size(); ++j) valid = id[j] == 0;
-        if (valid) printf("XDRIVE %s %02X%02X%02X\n", names[i], id[id.size()-3], id[id.size()-2], id.back());
+        ids[i] = softwareId(readDid(most, target, addresses[i], 0xF150));
+        if (ids[i]) printf("XDRIVE %s %06X\n", names[i], ids[i]);
         else printf("XDRIVE %s unavailable\n", names[i]);
     }
+    printf("XDRIVE STATUS %s\n", compatibility(ids[0], ids[1], ids[2]));
     const std::vector<uint8_t> function = readDid(most, target, 0x29, 0xDBE1);
     if (function.size() == 1) printf("XDRIVE DSC_LMV_FUNCTION %02X\n", function[0]);
     else puts("XDRIVE DSC_LMV_FUNCTION unavailable");

@@ -3,11 +3,11 @@ $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 $stage = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString())
 try {
-    Expand-Archive -LiteralPath payload.zip -DestinationPath $stage
+    Expand-Archive -LiteralPath ../payload.zip -DestinationPath $stage
     $tar = Join-Path $stage 'payload.tar'
     & tar.exe -cf $tar -C $stage NbtXDrive
     if ($LASTEXITCODE) { throw 'tar failed' }
-    & $Compiler /nologo /target:exe /out:NbtXDrive-Installer.exe /resource:remote.sh,remote.sh "/resource:${tar},payload.tar" Installer.cs
+    & $Compiler /nologo /target:exe /out:NbtXDrive-Installer.exe /resource:../remote.sh,remote.sh "/resource:${tar},payload.tar" Installer.cs
     if ($LASTEXITCODE) { throw 'Compilation failed' }
     & .\NbtXDrive-Installer.exe --self-test
     if ($LASTEXITCODE) { throw 'Installer self-test failed' }

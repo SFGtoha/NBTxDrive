@@ -1,8 +1,8 @@
 # NBTxDrive
 
-**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.2-beta/NBTxDrive-v0.1.2-beta-windows.zip>)** · [Инструкция на русском](README.ru.md)
+**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.3-beta/NBTxDrive-v0.1.3-beta-windows.zip>)** · [Инструкция на русском](README.ru.md)
 
-**[Download for Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.2-beta/NBTxDrive-v0.1.2-beta-windows.zip>)** · [All releases](https://github.com/SFGtoha/NBTxDrive/releases) · [Compatibility](COMPATIBILITY.md) · [Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
+**[Download for Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.3-beta/NBTxDrive-v0.1.3-beta-windows.zip>)** · [All releases](https://github.com/SFGtoha/NBTxDrive/releases) · [Compatibility](COMPATIBILITY.md) · [Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
 
 Extract the ZIP and open **`NBTxDrive-Installer-GUI.exe`** on your Windows PC. The green **Code → Download ZIP** button downloads the source code. The installer is in the Windows ZIP linked above.
 
@@ -13,30 +13,48 @@ NBTxDrive adds **Multimedia → xDrive** to the original BMW NBT. Opening the me
 
 ![NBTxDrive in the Multimedia menu on a BMW X5 F15](images/f15-idrive-xdrive.png)
 
+## Connection and updates
+
+The installer uses Russian on Windows with a Russian display language and English otherwise. Confirmation phrases and exported NBT logs stay unchanged.
+
+- **Test connection** checks root access over SSH on port 22 and reads the version from the plugin XML without querying vehicle modules. A dash means no reading yet. An unknown version means the installer could not identify the installed version.
+- **Check for updates** queries public GitHub releases including betas. **Open release** opens the download page. Updates are manual. NBT access works offline.
+- For a timeout, check NBT power, ENET, Ethernet settings and the address. For a refused connection, check SSH on port 22. For a login failure, check the root password and keyboard layout.
+
 ## Check your car first
 
 1. Park the vehicle. Connect the Windows PC to the car over ENET. You need SSH access to the NBT and its root password. SSH can be enabled independently for free. This project covers NBTxDrive only.
-2. Open the extracted installer. It includes an SSH client. Enter the **NBT address** (default `169.254.199.99`) and **Root password**. Verify the SSH host fingerprint when prompted.
+2. Open the extracted installer. It includes an SSH client. Enter the **NBT address** (default `169.254.199.99`) and **Root password**. Use a trusted direct connection on first use. The installer automatically remembers the SSH fingerprint per address and blocks changed keys. When replacing the NBT or switching cars at the same address, independently verify the new device first. Then close the installer and rename `%LOCALAPPDATA%\NBTxDrive\hosts` to reset all saved fingerprints.
 3. Click **Check compatibility**. Copy the three software IDs next to DSC, LMV and EGS. Compare all three with the [tested configuration](COMPATIBILITY.md).
+
+![Windows installer](images/installer.jpg)
 
 | Installer result | What to do |
 | --- | --- |
-| ECU IDs match | The IDs match the tested F15. You can proceed to installation. |
-| Untested combination | Cancel and [submit the IDs for review](https://github.com/SFGtoha/NBTxDrive/issues/new?template=compatibility.yml). Typing `I CONFIRM` allows installation at your own risk. Switching still requires the supported DSC and LMV IDs. |
-| Identification incomplete | Installation is blocked. Check the connection and vehicle power, then retry. If it persists, report the output with missing IDs marked `Unknown`. |
+| Verified | All three IDs match. The plugin also checks vehicle conditions before switching. |
+| Diagnostic only | Type `I CONFIRM` to install for diagnostics. Switching is blocked. |
+| Identification failed | An ID could not be read. Installation and switching are blocked. Check the connection and retry. |
+
+Click **Request compatibility** after the check to open a GitHub draft with the installer version and three IDs. Missing IDs appear as `Unknown`. Edit the title, add your vehicle and year, review the result and submit the form yourself.
 
 ## Install and open the menu
 
-1. Click **Install**. The installer checks the IDs again. Wait for `Installed. Restart iDrive.`
+1. Click **Install / Update**. The installer checks the IDs again. Wait for `Installation verified. Restart iDrive.`
 2. Click **Reboot HU** and confirm. SSH disconnects while iDrive restarts.
 3. Open **Multimedia → xDrive**. Wait for the first line to show the current status. Switching requires a running engine, zero speed and the selector in **P**. Reopen the menu to refresh the status.
 
+## Verify files and update
+
+1. Park, restore **xDrive ON**, confirm the status and leave the plugin menu. Save any logs you need before restarting.
+2. **Verify files** compares all seven installed files with this installer and checks executable permissions. See the log for differences. Differences are expected across versions. Use the matching installer to verify an older release.
+3. Click **Install / Update** and confirm the replacement. Compatibility is checked again. No uninstall is needed. Matching files are left untouched. Reinstalling the same version repairs missing or changed files. Recognised newer versions cannot be downgraded.
+4. Wait for verification to finish before rebooting. Keep power connected. The temporary previous directory is removed after successful verification. If disconnected, reconnect and verify files. For an unfinished update, retry **Install / Update** with the same package. If the warning persists, save the message and leave the plugin installed.
+
 ## Troubleshooting and removal
 
-- **No EXE in the archive?** Download [the Windows ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.2-beta/NBTxDrive-v0.1.2-beta-windows.zip>) on your PC. The `.sha256` file is a [checksum](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.2-beta/NBTxDrive-v0.1.2-beta-windows.zip.sha256>).
+- **No EXE in the archive?** Download [the Windows ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.3-beta/NBTxDrive-v0.1.3-beta-windows.zip>) on your PC. The `.sha256` file is a [checksum](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.3-beta/NBTxDrive-v0.1.3-beta-windows.zip.sha256>).
 - **Connection failed?** Check the ENET connection, NBT address, SSH access and root password. Copy the exact error text for your report.
-- **Different versions?** The Windows installer is `v0.1.2-beta`. The plugin in iDrive displays `v0.1.0-beta`. This is expected.
 - **Need logs?** Before rebooting, click **Save logs** and choose a file. It includes the menu check and up to two recent switching logs. `(missing)` means the file was unavailable. For installer errors, also copy the window output. Remove VIN, credentials and personal information before [submitting a report](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml).
-- **Remove or change versions?** Restore **xDrive ON** and verify the status first. Click **Uninstall**, type `UNINSTALL`, then **Reboot HU**. To install another version, use its [release package](https://github.com/SFGtoha/NBTxDrive/releases).
+- **Remove the plugin?** Restore **xDrive ON** and verify the status first. Click **Uninstall**, type `UNINSTALL`, then **Reboot HU**.
 
 [License](LICENSE) · [Credits and third-party notices](NOTICE.md)

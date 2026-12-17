@@ -3,3 +3,5 @@ installer/build/
 installer/dist/
 installer/*.spec
 __pycache__/
+.venv/
+installer/build-native/

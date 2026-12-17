@@ -61,7 +61,7 @@ static class Installer
         if (args.Length == 1 && args[0] == "--self-test")
         {
             using (var payload = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.tar"))
-                return payload != null && payload.Length > 0 && ReadResource("remote.sh").Contains("0F1BD0") ? 0 : 1;
+                return payload != null && payload.Length > 0 && ReadResource("remote.sh").Contains("XDRIVE STATUS Verified") ? 0 : 1;
         }
         try
         {

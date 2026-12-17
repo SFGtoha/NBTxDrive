@@ -3,11 +3,18 @@ export LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib
 root=/var/opt/hmi/data/rw
 plugin=$root/Plugins/NbtXDrive
 legacy_backup=$root/NbtXDrive-installer-backup
+previous=$root/NbtXDrive-installer-previous
 stage=$root/NbtXDrive-installer-stage
 tmp=/fs/ram3/nbt-xdrive-installer
 case "$1" in
+version)
+    if ! test -d "$root/Plugins"; then echo UNKNOWN
+    elif ! test -d "$plugin"; then echo ABSENT
+    elif test -r "$plugin/NbtXDrive.xml"; then grep 'NBTxDrive v' "$plugin/NbtXDrive.xml" || echo UNKNOWN
+    else echo UNKNOWN; fi
+    exit 0 ;;
 reboot)
-    mkdir "$tmp" || exit 1
+    mkdir "$tmp" || { echo "Installer busy. If interrupted, restart iDrive and retry."; exit 1; }
     trap 'rm -rf /fs/ram3/nbt-xdrive-installer' EXIT
     cat > "$tmp/nbt_reset"
     chmod 700 "$tmp/nbt_reset"
@@ -24,10 +31,11 @@ logs)
     done
     exit 0 ;;
 esac
-mkdir "$tmp" || exit 1
+mkdir "$tmp" || { echo "Installer busy. If interrupted, restart iDrive and retry."; exit 1; }
 trap 'rm -rf /fs/ram3/nbt-xdrive-installer' EXIT
 if test "$1" = uninstall; then
-    test ! -e "$stage"
+    if test -e "$previous"; then echo 'Unfinished update. Previous files retained. Do not uninstall.'; exit 6; fi
+    rm -rf "$stage"
     rm -rf "$plugin" "$legacy_backup"
     echo 'Plugin removed. Restart iDrive.'
     exit 0
@@ -38,29 +46,125 @@ tar -xf payload.tar
 cd NbtXDrive
 chmod 755 libNbtXDrive.so nbt_xdrive_check nbt_xdrive_switch
 chmod 644 NbtXDrive.xml NbtXDrive.manifest NbtXDrive_ALL_Texts.zip NbtXDrive_ALL_Images.zip
-./nbt_xdrive_check > "$tmp/check.txt" 2>&1 || true
-grep -E '^XDRIVE (DSC|LMV|EGS) [[:xdigit:]]{6}$' "$tmp/check.txt" || true
-for ecu in DSC LMV EGS; do
-    if ! grep -Eq "^XDRIVE $ecu [[:xdigit:]]{6}$" "$tmp/check.txt"; then
-        echo 'Identification incomplete. Installation blocked.'
-        exit 2
-    fi
-done
-if grep -qx 'XDRIVE DSC 0F1BD0' "$tmp/check.txt" &&
-   grep -qx 'XDRIVE LMV 0F1480' "$tmp/check.txt" &&
-   grep -qx 'XDRIVE EGS 0F14B0' "$tmp/check.txt"; then
-    echo 'ECU IDs match the tested F15 configuration.'
-else
-    echo 'This ECU combination has not been tested. Proceed at your own risk.'
-    test "$1" = install-confirmed || exit 3
+files="libNbtXDrive.so nbt_xdrive_check nbt_xdrive_switch NbtXDrive.xml NbtXDrive.manifest NbtXDrive_ALL_Texts.zip NbtXDrive_ALL_Images.zip"
+compare=cmp
+if test -f ../nbt_compare; then
+    chmod 700 ../nbt_compare
+    compare=../nbt_compare
 fi
-case "$1" in install|install-confirmed) ;; *) exit 0 ;; esac
-test -d "$root/Plugins" && test ! -e "$stage"
-if test -e "$plugin"; then
-    echo 'NbtXDrive is already installed. Uninstall it before installing another release.'
+verify() {
+    failed=0
+    for name in $files; do
+        path=$1/$name
+        if test -L "$path" || ! test -f "$path"; then
+            echo "MISSING: $name"
+            failed=1
+        elif ! "$compare" "$name" "$path" >/dev/null; then
+            echo "DIFF: $name"
+            failed=1
+        else
+            case "$name" in
+                lib*|nbt_*) if ! test -x "$path"; then echo "PERMISSIONS: $name"; failed=1; fi ;;
+            esac
+        fi
+    done
+    test "$failed" = 0
+}
+if test "$1" = verify; then
+    if test -e "$previous"; then echo 'Unfinished update. Previous files retained. Do not uninstall.'; fi
+    if test -L "$plugin" || ! test -d "$plugin"; then echo 'Plugin directory unavailable.'; exit 5; fi
+    "$compare" NbtXDrive.xml NbtXDrive.xml || exit 7
+    if verify "$plugin"; then echo 'All seven files match this installer.'; exit 0; fi
+    echo 'Files differ from this installer. Check the versions.'
+    exit 5
+fi
+result=0
+./nbt_xdrive_check > "$tmp/check.txt" 2>&1 || result=$?
+grep -E '^XDRIVE (DSC|LMV|EGS) [[:xdigit:]]{6}$' "$tmp/check.txt" || true
+if test "$result" = 0 && grep -qx 'XDRIVE STATUS Verified' "$tmp/check.txt"; then
+    echo 'XDRIVE STATUS Verified'
+elif test "$result" = 0 && grep -qx 'XDRIVE STATUS Diagnostic only' "$tmp/check.txt"; then
+    echo 'XDRIVE STATUS Diagnostic only'
+    echo 'Switching is blocked. Installation is for diagnostics only.'
+    case "$1" in install-confirmed|update-confirmed) ;; *) exit 3 ;; esac
+else
+    echo 'XDRIVE STATUS Identification failed'
+    echo 'Identification incomplete. Installation blocked.'
+    exit 2
+fi
+case "$1" in install|install-confirmed|update|update-confirmed) ;; *) exit 0 ;; esac
+test -d "$root/Plugins"
+if test -L "$plugin" || test -L "$previous" || test -L "$stage"; then
+    echo 'Unsafe plugin path. No replacement performed.'
     exit 4
 fi
+if test -e "$previous"; then
+    test -d "$previous" || exit 4
+    if ! test -e "$plugin"; then
+        mv "$previous" "$plugin"
+        echo 'Previous installation restored. Check the version and retry.'
+        exit 6
+    fi
+    if verify "$plugin"; then
+        rm -rf "$previous"
+        echo 'Installation verified. Restart iDrive.'
+        exit 0
+    fi
+    echo 'Unfinished update. Previous files retained. Do not uninstall.'
+    exit 6
+fi
+
+case "$1" in
+update|update-confirmed)
+    test -d "$plugin" || exit 4
+    # Compare the version observed by the GUI again while holding the lock.
+    current=$(grep 'NBTxDrive v' "$plugin/NbtXDrive.xml" 2>/dev/null || true)
+    case "$current" in
+        *"NBTxDrive $2\""*) ;;
+        "") test -z "$2" || exit 4 ;;
+        *) echo 'Installation changed. Check again.'; exit 4 ;;
+    esac
+    # Never discard unrecognised files, directories or links.
+    for entry in "$plugin"/* "$plugin"/.[!.]* "$plugin"/..?*; do
+        if test -L "$entry"; then echo 'Unsafe plugin path. No replacement performed.'; exit 4; fi
+        test -e "$entry" || continue
+        known=no
+        for name in $files; do
+            if test "$entry" = "$plugin/$name" && test -f "$entry"; then known=yes; fi
+        done
+        case "$known" in
+            yes) ;;
+            *) echo 'Unexpected files in plugin directory. Update stopped.'; exit 4 ;;
+        esac
+    done
+    if verify "$plugin" >/dev/null; then
+        echo 'Already installed. All seven files match.'
+        exit 0
+    fi ;;
+*)
+    if test -e "$plugin"; then echo 'Installation changed. Check again.'; exit 4; fi ;;
+esac
+
+# Only the installer owns these two sibling paths. Keep the old directory
+# until the staged files also pass verification at their final location.
+rm -rf "$stage"
 mkdir "$stage"
-cp -p libNbtXDrive.so nbt_xdrive_check nbt_xdrive_switch NbtXDrive.xml NbtXDrive.manifest NbtXDrive_ALL_Texts.zip NbtXDrive_ALL_Images.zip "$stage/"
-mv "$stage" "$plugin"
-echo 'Installed. Restart iDrive.'
+trap 'rm -rf "$stage" "$tmp"' EXIT
+cp -p $files "$stage/"
+verify "$stage" || exit 5
+# Finish the short rename sequence even if the SSH session goes away.
+trap '' HUP INT TERM
+if test -d "$plugin"; then mv "$plugin" "$previous"; fi
+if mv "$stage" "$plugin" && verify "$plugin"; then
+    rm -rf "$previous"
+    echo 'Installation verified. Restart iDrive.'
+    exit 0
+fi
+if test -e "$plugin"; then mv "$plugin" "$stage" || exit 6; fi
+if test -d "$previous"; then
+    mv "$previous" "$plugin"
+    echo 'Update failed. Previous installation restored.'
+else
+    echo 'Installation failed. No plugin installed.'
+fi
+exit 5

@@ -1,0 +1,105 @@
+"""Run the actual transaction in an isolated tree with simulated QNX workers."""
+import io
+from pathlib import Path
+import queue
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import gui
+
+BASH = Path("C:/Program Files/Git/bin/bash.exe")
+
+
+@unittest.skipUnless(BASH.exists(), "Git Bash required")
+class Transaction(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.plugin = self.root / "Plugins/NbtXDrive"
+        self.plugin.parent.mkdir()
+        self.previous = self.root / "NbtXDrive-installer-previous"
+        self.script = (gui.ROOT / "remote.sh").read_text("ascii").replace(
+            "root=/var/opt/hmi/data/rw", 'root="$PWD"').replace("/fs/ram3/", "$root/")
+        self.assertIn('root="$PWD"', self.script)
+        self.assertNotIn("/fs/ram3/", self.script)
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=io.BytesIO(gui.payload())) as src, tarfile.open(fileobj=buf, mode="w") as out:
+            for item in src:
+                data = src.extractfile(item).read()
+                if item.name.endswith("/nbt_xdrive_check"):
+                    data = b'#!/bin/sh\necho "XDRIVE STATUS $STATUS"\n'
+                # MSYS recognises shebangs as executable but not QNX ELF images.
+                if item.name.endswith(("/libNbtXDrive.so", "/nbt_xdrive_switch")):
+                    data = b"#!/bin/sh\nexit 99\n"
+                if item.name == "nbt_compare":
+                    data = b'#!/bin/sh\nexec cmp "$@"\n'
+                item.size = len(data)
+                out.addfile(item, io.BytesIO(data))
+        self.archive = buf.getvalue()
+
+    def invoke(self, action, code=0, status="Verified", expected=None):
+        xml = self.plugin / "NbtXDrive.xml"
+        if expected is None:
+            expected = gui.installed_version(xml.read_text("utf8")) if xml.exists() else ""
+        result = subprocess.run([BASH, "--noprofile", "--norc", "-c",
+                                 'export STATUS="$3"\n' + self.script, "test", action, expected, status],
+                                cwd=self.root, input=self.archive, capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+        return result.stdout
+
+    def test_install_update_repair(self):
+        self.invoke("verify", 5)
+        self.invoke("install")
+        self.invoke("verify")
+        self.assertIn(b"Already installed", self.invoke("update"))
+        xml = self.plugin / "NbtXDrive.xml"
+        xml.write_bytes(xml.read_bytes().replace(gui.VERSION.encode(), b"v0.1.0-beta"))
+        (self.plugin / "libNbtXDrive.so").unlink()
+        report = self.invoke("verify", 5)
+        self.assertIn(b"MISSING: libNbtXDrive.so", report)
+        self.assertIn(b"DIFF: NbtXDrive.xml", report)
+        self.invoke("update", 4, expected="stale")
+        self.invoke("update")
+        self.invoke("verify")
+        self.assertFalse(self.previous.exists())
+        self.assertIn(gui.VERSION.encode(), xml.read_bytes())
+
+    def test_restore_and_interruption(self):
+        self.invoke("install")
+        old = self.plugin / "libNbtXDrive.so"
+        old.write_bytes(b"old")
+        self.script = self.script.replace('&& verify "$plugin";', '&& false;')
+        self.assertIn(b"restored", self.invoke("update", 5))
+        self.assertEqual(old.read_bytes(), b"old")
+        self.plugin.rename(self.previous)
+        self.invoke("uninstall", 6)
+        self.invoke("install", 6)
+        self.assertEqual(old.read_bytes(), b"old")
+
+    def test_guardrails(self):
+        self.invoke("install")
+        self.invoke("update", 3, "Diagnostic only")
+        self.invoke("update-confirmed", 2, "Identification failed")
+        self.invoke("update-confirmed", 0, "Diagnostic only")
+        extra = self.plugin / "notes"
+        extra.write_bytes(b"keep")
+        self.invoke("update", 4)
+        self.assertEqual(extra.read_bytes(), b"keep")
+
+
+class UpdateGUI(unittest.TestCase):
+    def test_no_downgrade_and_confirm(self):
+        for version, accepted, expected in (("v9.0.0", True, ["version"]),
+                                            ("v0.1.0", False, ["version"]),
+                                            ("v0.1.0", True, ["version", "update"])):
+            with patch.object(gui, "events", queue.Queue(), create=True), patch.object(gui.paramiko, "SSHClient"), \
+                    patch.object(gui, "ask", return_value=accepted), patch.object(gui, "remote") as remote:
+                remote.side_effect = [(0, f'NBTxDrive {version}"\r\n'), (0, "XDRIVE STATUS Verified")]
+                gui.work("install", "example.invalid", "sample")
+                self.assertEqual([call.args[1] for call in remote.call_args_list], expected)
+                if len(expected) == 2:
+                    self.assertEqual(remote.call_args.args[2], version)
