@@ -7,12 +7,15 @@ body:
       value: |
         [Скачать установщик / Download installer](https://github.com/SFGtoha/NBTxDrive/releases) · [Инструкция](https://github.com/SFGtoha/NBTxDrive/blob/main/README.ru.md)
 
-        Нажмите **Check compatibility** и скопируйте три ID. Установка для отчёта не требуется.
+        [Матрица и справочник ID / Vehicle tests and ID reference](https://github.com/SFGtoha/NBTxDrive/blob/main/COMPATIBILITY.md)
+
+        Только для обычной BMW NBT. Нажмите **Проверить совместимость** и скопируйте три ID.
+        Установка не требуется. Не переключайте привод для отчёта. В v0.1.3-beta проверка P ненадёжна.
         Для отсутствующего ID укажите `Unknown`. Удалите VIN, пароли и личные данные.
 
         This project supports the original BMW NBT head unit only.
         Use **Check compatibility** in the Windows installer and copy the DSC, LMV and EGS IDs.
-        Reports from cars where you only ran Check are welcome. Use "Unknown" for an unreadable ID.
+        No installation is required. Do not switch modes for this report. Park detection is unreliable in v0.1.3-beta. Use "Unknown" for an unreadable ID.
         Remove VIN, SSH credentials and other private data from logs before attaching them.
   - type: input
     id: vehicle

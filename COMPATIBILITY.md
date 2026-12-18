@@ -2,9 +2,19 @@
 
 [English guide](README.md) · [Инструкция на русском](README.ru.md) · [Report / Отправить отчёт](https://github.com/SFGtoha/NBTxDrive/issues/new?template=compatibility.yml)
 
+## Испытано на автомобиле / Vehicle tests
+
+**Обычная BMW NBT · Original BMW NBT only**
+
+[DSC](#dsc) · [LMV](#lmv) · [EGS](#egs) · [Проверка P / Park detection](#gsb231)
+
 | BMW | Head unit / ГУ | DSC | LMV | EGS | Test / Проверка |
 | --- | --- | --- | --- | --- | --- |
 | X5 F15 · 2014 | NBT_M15392A | `0F1BD0` | `0F1480` | `0F14B0` | Developer vehicle / Автомобиль разработчика |
+
+> **F15 · GSB231** — Проверка P в v0.1.3-beta ненадёжна. Не используйте переключение до проверки положения селектора. Доступна диагностика.
+>
+> **F15 · GSB231** — The Park check in v0.1.3-beta is unreliable. Use diagnostics only until selector detection is validated.
 
 ## Как читать таблицу
 
@@ -14,7 +24,7 @@
 - **Переключение.** С версии v0.1.3-beta плагин повторно проверяет все три ID перед каждым переключением. При несовпадении хотя бы одного ID доступна только диагностика. Если блок не ответил, переключение блокируется.
 - **Результат тестов.** На стоянке и закрытой площадке проверили оба режима. В OFF машина вела себя как заднеприводная. После возврата в ON журнал показал DSC `01` и LMV `20`. Предупреждения описаны в [инструкции](README.ru.md).
 
-Для новой комбинации достаточно прислать результат проверки. Укажите модель, год, версию NBT и три ID. Если блок не ответил, напишите `Unknown`. Для статуса «проверено» нужен отчёт владельца о работе обоих режимов и результате возврата в ON.
+Для новой комбинации достаточно прислать результат проверки. Укажите модель, год, версию NBT и три ID. Если блок не ответил, напишите `Unknown`. Не переключайте привод для отчёта.
 
 ## How to read the table
 
@@ -24,4 +34,98 @@ Compare all three software IDs from **Check compatibility**. Cars of the same ye
 - **Switching.** Starting with v0.1.3-beta the plugin checks all three IDs before each switch. A mismatch allows diagnostics only. A missing ID blocks switching.
 - **Test results.** Stationary and closed-course tests on this vehicle showed rear-drive behavior in OFF. Returning to ON restored DSC `01` and LMV `20` in the log. See the [guide](README.md) for observed warnings.
 
-Check-only reports are welcome. Include the vehicle, year, NBT version and three IDs. Use `Unknown` for missing IDs. A tested entry requires an owner report covering both modes and the readback after returning to ON.
+Check-only reports are welcome. Include the vehicle, year, NBT version and three IDs. Use `Unknown` for missing IDs. Please do not switch modes for a report.
+
+## EDIABAS · Диагностические данные / Diagnostic reference
+
+Каждая строка описывает один блок. Сравните ID из Check с соответствующим разделом. Только верхняя таблица перечисляет испытанные автомобили. Совпадения из разных строк не подтверждают совместимость автомобиля, доступность через MOST или возможность переключения. Проект предназначен для обычной NBT.
+
+Each row describes one ECU. Look up each Check ID in its section. Only the first table lists tested vehicles. Combining rows cannot establish vehicle compatibility, MOST access or switching support. Original NBT only.
+
+| Знак / Key | Проверка по файлам | Offline evidence |
+| --- | --- | --- |
+| ✓ | Найдено описание параметра | Parameter signature found |
+| — | Такой записи не найдено, возможен другой формат | No matching signature, format may differ |
+| ? | Нет соответствующего PRG | Matching PRG unavailable |
+
+В справочнике 39 ID, для 32 доступны файлы PRG. Варианты из других поколений приведены для распознавания блоков. Досылать файлы для более новых платформ сейчас не нужно.
+
+The reference includes IDs from other generations for identification only. No additional files for newer platforms are needed at this time.
+
+Источник / Source — local EDIABAS `T_GRTB.PRG` (39 IDs, 32 with matching PRG files). DSC and EGS use name + DID pairs. LMV entries use job-specific read requests or DID result tables.
+
+- **DSC** · `DBE1` — функция LMV / LMV function.
+- **LMV_01** · `4002` — заданный момент / requested torque. Не измеряет момент на колёсах / does not measure wheel torque.
+- **EGS** · `DA2E` — текущая передача / current gear. `DA27` — индикация и положение селектора / selector display and position. `4001` — положение селектора / selector position.
+
+### GSB231
+
+**GSB231 · 0F14B0.** В v0.1.3-beta ответ `00 01` для `DA2E` проходит проверку P. В `TAB_ISTGANG` значение `01` означает первую передачу. Параметр EGS `4002` описывает кнопку P. Для проверки нужны показания `DA27` и `4001` в разных положениях селектора без команд переключения xDrive.
+
+**GSB231 · 0F14B0.** Version 0.1.3-beta accepts `00 01` for `DA2E` as Park. In `TAB_ISTGANG`, `01` means first gear. EGS `4002` describes the P button. Validate `DA27` and `4001` against actual selector positions using read-only diagnostics.
+
+### DSC
+
+| ID | EDIABAS | 0xDBE1 |
+| --- | --- | --- |
+| `0F1060` | `DSC_01` | ✓ |
+| `0F1620` | `DSC_25` | ✓ |
+| `0F1860` | `DSC_25` | ✓ |
+| `0F18F0` | `DSC_25` | ✓ |
+| `0F1970` | `DSC_I1` | ✓ |
+| `0F1BD0` | `DSC_10` | ✓ |
+| `0F1C50` | `DSC_I1` | ✓ |
+| `0F1CE0` | `DSC_I1` | ✓ |
+| `0F1F30` | `DSC_25` | ✓ |
+| `0F2100` | `DSC_G11` | ✓ |
+| `0F2500` | `IB_G05` | ? |
+| `0F2510` | `DSC_G20` | ✓ |
+| `0F2850` | `DSC_G30N` | ✓ |
+| `0F29F0` | `IB_I20` | ? |
+| `0F2CE0` | `IB_G2X` | ? |
+
+### LMV
+
+| ID | EDIABAS | Заданный / Requested | Фактический или оценочный / Actual or estimated | Статус / Status |
+| --- | --- | --- | --- | --- |
+| `0F1480` | `LMV_01` | `4002` | `4003` | `4004` |
+| `0F2180` | `LMV_G11` | `DB32` | `DB32` | `DFEA` |
+| `0F2190` | `LMV_F45` | `DB31` | `401D` | `4034` |
+| `0F29D0` | `LMV_U06` | ? | ? | ? |
+| `0F29E0` | `LMV_G70` | ? | ? | ? |
+
+**Только чтение, офлайн.** Для G11 и F45 нет ответов с машины. Байты состояния F15 нельзя переносить на другие варианты. Наличие описания в EDIABAS не гарантирует доступность через MOST.
+
+- **G11** · `LMV_MOMENT` возвращает фактический момент на переднюю ось, его квалификатор, заданный момент и его квалификатор. Оба момента знаковые, шаг 0,25 Н·м. `DFEA` содержит сервисные признаки, включая аварийный режим и защиту.
+- **F45** · `LMV_SOLLMOMENT` возвращает заданный момент, `MOMENT_ESTIMATED` — оценку фактического. Оба беззнаковые, шаг 1 Н·м. В описании `4034` флаг связан с сервисной командой. Он не подтверждает положение муфты независимо от команды. Ноль не доказывает замыкание.
+- **LMV_01 / LMV_84** · В трёх файлах LMV_01 и четырёх LMV_84 совпадают запросы чтения трёх параметров. В данной версии T_GRTB нет отдельного ID группы G_LMV для LMV_84.
+
+**Offline read reference.** No G11 or F45 vehicle responses yet. Do not reuse F15 status bytes. MOST access remains unverified.
+
+- **G11** · `DB32` reports actual front axle torque, its qualifier, requested torque and its qualifier. Both torque fields are signed, 0.25 Nm per count. `DFEA` contains service qualifiers including fallback and protection.
+- **F45** · Requested and estimated torque are unsigned, 1 Nm per count. The open flag reflects a service command. It cannot independently verify clutch position. Zero does not establish engagement.
+- **LMV_01 / LMV_84** · Three LMV_01 files and four LMV_84 files share the three read requests. This T_GRTB has no separate G_LMV ID for LMV_84.
+
+### EGS
+
+| ID | EDIABAS | 0xDA2E | 0xDA27 | 0x4001 |
+| --- | --- | --- | --- | --- |
+| `0F1270` | `GS100A` | ✓ | ✓ | ✓ |
+| `0F14B0` | `GSB231` | ✓ | ✓ | ✓ |
+| `0F14B8` | `GKEB23TU` | ✓ | ✓ | ✓ |
+| `0F1870` | `DKG_10` | — | — | — |
+| `0F1890` | `GKEHY23` | ✓ | ✓ | ✓ |
+| `0F1C80` | `GSAW01` | ✓ | — | — |
+| `0F1F20` | `GKEG3HY` | ✓ | ✓ | ✓ |
+| `0F21D0` | `GSZFB1` | ✓ | — | — |
+| `0F21E0` | `GSZFBHY1` | ✓ | — | — |
+| `0F2380` | `GSGE01QT` | ✓ | — | — |
+| `0F2388` | `GSGE01QW` | ✓ | — | — |
+| `0F23A0` | `GSAW02FH` | ✓ | — | — |
+| `0F23A8` | `GSAW02FP` | ✓ | — | — |
+| `0F25D0` | `GSZFBCE` | ✓ | — | — |
+| `0F28F0` | `GSGE02QZ` | ? | ? | ? |
+| `0F2900` | `GSGE02HY` | ? | ? | ? |
+| `0F2D60` | `GSZF04GA` | ✓ | — | — |
+| `0F2D70` | `GSZF04GD` | ✓ | — | — |
+| `0F2D80` | `GSZF04GF` | ✓ | — | — |
