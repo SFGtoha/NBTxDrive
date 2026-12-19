@@ -11,6 +11,7 @@
 | BMW | Head unit / ГУ | DSC | LMV | EGS | Test / Проверка |
 | --- | --- | --- | --- | --- | --- |
 | X5 F15 · 2014 | NBT_M15392A | `0F1BD0` | `0F1480` | `0F14B0` | Developer vehicle / Автомобиль разработчика |
+| X3 F25 xDrive · 2013 | Original NBT · HU_NBT SWFL `003.009.004` | `0F1620` | `0F1480` | `0F14B0` | ON и OFF успешно проверены на месте, в P, при работающем двигателе / ON and OFF passed while stationary in P with the engine running. [#4](https://github.com/SFGtoha/NBTxDrive/issues/4) |
 
 > **F15 · GSB231** — Проверка P в v0.1.3-beta ненадёжна. Обновитесь до v0.1.4.
 >
