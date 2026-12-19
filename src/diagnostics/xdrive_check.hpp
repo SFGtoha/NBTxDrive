@@ -1,5 +1,6 @@
 #include "compatibility.hpp"
 #include "egs_park.h"
+#include "eme_snapshot.h"
 #ifndef NBT_XDRIVE_CHECK_HPP
 #define NBT_XDRIVE_CHECK_HPP
 
@@ -114,6 +115,27 @@ void printDtc(const char* label, const std::vector<uint8_t>& reply) {
     fflush(stdout);
 }
 
+void printHybridSnapshot(nbt::most::Client& most, unsigned target) {
+    const unsigned address = 0x3A;
+    const std::vector<uint8_t> identity = readValue(most, target, address, 0x22, 0xF150);
+    printRaw("EME 3A F150", identity);
+    const unsigned id = identity.size() >= 6 && identity[0] == 0x62 &&
+        identity[1] == 0xF1 && identity[2] == 0x50 ? softwareId(identity, 3) : 0;
+    const char* profile = emeProfile(id);
+    if (id) printf("SNAPSHOT EME ID %06X %s\n", id, profile ? profile : "unknown profile");
+    else puts("SNAPSHOT EME ID unavailable");
+    if (!profile) {
+        puts("SNAPSHOT EME READY unknown (DE00 skipped, no matching profile)");
+        return;
+    }
+    const std::vector<uint8_t> state = readValue(most, target, address, 0x22, 0xDE00);
+    printRaw("EME DE00", state);
+    const int ready = emeReady(id, state.empty() ? NULL : &state[0], state.size());
+    if (ready < 0) puts("SNAPSHOT EME READY unknown (missing or unexpected DE00)");
+    else printf("SNAPSHOT EME READY %s (STAT_FAHRB=%d, experimental)\n",
+                ready ? "ON" : "OFF", ready);
+}
+
 int check(bool snapshot) {
     nbt::most::Client most;
     most.setInfoTap(&registry, NULL);
@@ -154,6 +176,7 @@ int check(bool snapshot) {
             selector[3] == 0 && selector[4] >= 2 && selector[4] <= 4) {
             printf("SNAPSHOT selector display %c\n", "PRND"[selector[4] - 1]);
         }
+        if (hybridSnapshot(ids[2])) printHybridSnapshot(most, target);
         printDtc("DSC DTC", readValue(most, target, 0x29, 0x19, 0x02FF));
         printDtc("LMV DTC", readValue(most, target, 0x19, 0x19, 0x02FF));
         fflush(stdout);

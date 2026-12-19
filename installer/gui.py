@@ -323,7 +323,7 @@ if __name__ == "__main__":
 
     events = queue.Queue()
     window = tk.Tk()
-    window.title(tr("NBTxDrive Installer ", "Установщик NBTxDrive ") + VERSION)
+    window.title("EME READY TEST | " + tr("NBTxDrive Installer ", "Установщик NBTxDrive ") + VERSION)
     installed = tk.StringVar(value="—")
     release_tag = tk.StringVar()
     latest = tk.StringVar(value="GitHub  —")
@@ -387,6 +387,8 @@ if __name__ == "__main__":
     scrollbar.configure(command=output.yview)
     scrollbar.pack(side="right", fill="y")
     output.pack(side="left", fill="both", expand=True)
+    log(tr("EME READY TEST | Use Save logs. No installation or reboot required.",
+           "ТЕСТ EME READY | Нажмите «Сохранить логи». Установка и перезапуск не нужны."))
     log(tr("Connect via ENET and enter the NBT root password. SSH must be enabled.",
            "Подключите ENET и введите пароль root от NBT. На NBT должен быть включён SSH."))
     window.update_idletasks()
