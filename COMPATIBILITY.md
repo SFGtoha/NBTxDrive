@@ -22,6 +22,7 @@
 | BMW | Head unit / ГУ | DSC | LMV | EGS | Результат / Result |
 | --- | --- | --- | --- | --- | --- |
 | 428i xDrive · 2014 | Original NBT, version unknown / Штатная NBT, версия неизвестна | `0F1860` | `0F1480` | `0F14B0` | Только чтение / Read-only. DSC `00`, LMV `60`. [#2](https://github.com/SFGtoha/NBTxDrive/issues/2) |
+| 3 Series GT F34 xDrive · 2015 · N26 | Original NBT, version unknown / Штатная NBT, версия неизвестна | `0F1860` | `0F1480` | `0F14B0` | Только чтение / Read-only. DSC `00`, LMV `60` при заглушённом двигателе / engine off. [#3](https://github.com/SFGtoha/NBTxDrive/issues/3) |
 
 Кузов уточняется. Ожидается повторный замер после обычного запуска двигателя в P. Переключение для этой комбинации остаётся заблокировано.
 
