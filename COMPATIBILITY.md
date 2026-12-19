@@ -16,6 +16,16 @@
 >
 > **F15 · GSB231** — The Park check in v0.1.3-beta is unreliable. Update to v0.1.4.
 
+## Подтверждено чтение / Read-only reports
+
+| BMW | Head unit / ГУ | DSC | LMV | EGS | Результат / Result |
+| --- | --- | --- | --- | --- | --- |
+| 428i xDrive · 2014 | Original NBT, version unknown / Штатная NBT, версия неизвестна | `0F1860` | `0F1480` | `0F14B0` | Только чтение / Read-only. DSC `00`, LMV `60`. [#2](https://github.com/SFGtoha/NBTxDrive/issues/2) |
+
+Кузов уточняется. Ожидается повторный замер после обычного запуска двигателя в P. Переключение для этой комбинации остаётся заблокировано.
+
+Chassis code pending. A repeat check after normal startup with the engine running in P is pending. Switching remains blocked for this combination.
+
 ## Как читать таблицу
 
 Сравните все три строки **Check compatibility**. Кузова и года выпуска для проверки недостаточно. В таблице приведены идентификаторы ПО блоков. Также их можно посмотреть в разделе идентификации DSC, LMV и EGS в ISTA или EDIABAS.
