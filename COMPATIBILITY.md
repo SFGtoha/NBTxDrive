@@ -21,7 +21,7 @@
 
 | BMW | Head unit / ГУ | DSC | LMV | EGS | Результат / Result |
 | --- | --- | --- | --- | --- | --- |
-| 428i xDrive · 2014 | Original NBT, version unknown / Штатная NBT, версия неизвестна | `0F1860` | `0F1480` | `0F14B0` | Только чтение / Read-only. DSC `00`, LMV `60`. [#2](https://github.com/SFGtoha/NBTxDrive/issues/2) |
+| 428i xDrive · 2014 | `NBT_H14174A` | `0F1860` | `0F1480` | `0F14B0` | Только чтение / Read-only. DSC `00`, LMV `60`. [#2](https://github.com/SFGtoha/NBTxDrive/issues/2) |
 | 3 Series GT F34 xDrive · 2015 · N26 | Original NBT, version unknown / Штатная NBT, версия неизвестна | `0F1860` | `0F1480` | `0F14B0` | Только чтение / Read-only. DSC `00`, LMV `60` при заглушённом двигателе / engine off. [#3](https://github.com/SFGtoha/NBTxDrive/issues/3) |
 | X5 F15 30d xDrive · 2016 | Original NBT, version unknown / Штатная NBT, версия неизвестна | `0F1BD0` | `0F1480` | `0F14B8` | Только чтение / Read-only. Установка и открытие меню подтверждены владельцем, ожидается лог / Owner reports successful installation and menu access; diagnostic log pending. [#5](https://github.com/SFGtoha/NBTxDrive/issues/5) |
 
