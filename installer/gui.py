@@ -84,6 +84,9 @@ def remote(client, action, expected=""):
         channel.exec_command(command)
         if action in ("check", "verify", "install", "install-confirmed", "update", "update-confirmed"):
             channel.sendall(payload())
+        elif action == "logs":
+            with ZipFile(ROOT / "payload.zip") as source:
+                channel.sendall(source.read("NbtXDrive/nbt_xdrive_check"))
         elif action == "reboot":
             channel.sendall((ROOT / "reboot" / "nbt_reset").read_bytes())
         channel.shutdown_write()

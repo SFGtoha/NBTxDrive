@@ -6,7 +6,8 @@
 
 namespace xdrive {
 pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-unsigned tunnel = 0, ecu = 0, did = 0;
+unsigned tunnel = 0, ecu = 0;
+std::vector<uint8_t> expected;
 bool answered = false;
 std::vector<uint8_t> result;
 
@@ -28,31 +29,47 @@ void response(const nbt::most::View& m, void*) {
     if (m.len < 4) return;
     pthread_mutex_lock(&lock);
     if (m.src == tunnel && !answered) {
-        if (m.len >= 5 && p[2] == 0x7F && p[3] == 0x31 && p[4] != 0x78)
+        if (m.len >= 5 && p[2] == 0x7F && p[3] == 0x31 && p[4] != 0x78) {
             answered = true;
-        else if (m.len >= 12 && p[2] == 0x71 && p[3] == 1 && p[4] == 0x0F && p[5] == 0x0B && p[6] == ecu) {
+        } else if (m.len >= 11 && p[2] == 0x71 && p[3] == 1 && p[4] == 0x0F &&
+                   p[5] == 0x0B && p[6] == ecu) {
             const size_t n = (p[7] << 8) | p[8];
-            if (n >= 3 && n <= m.len - 9) {
-                if (p[9] == 0x62 && ((unsigned)p[10] << 8 | p[11]) == did) {
-                    result.assign(p + 12, p + 9 + n);
+            const uint8_t* reply = p + 9;
+            if (n <= m.len - 9 && !expected.empty()) {
+                const bool positive = n >= expected.size() &&
+                                      !memcmp(reply, &expected[0], expected.size());
+                const bool negative = n >= 3 && reply[0] == 0x7F &&
+                                      reply[1] == expected[0] - 0x40 && reply[2] != 0x78;
+                if (positive || negative) {
+                    result.assign(reply, reply + n);
                     answered = true;
-                } else if (p[9] == 0x7F && p[10] == 0x22 && p[11] != 0x78) answered = true;
+                }
             }
         }
     }
     pthread_mutex_unlock(&lock);
 }
 
-std::vector<uint8_t> readDid(nbt::most::Client& most, unsigned target, unsigned address, unsigned identifier) {
-    // Routine 0F0B forwards UDS. This worker always sends ReadDataByIdentifier (0x22).
-    const uint8_t data[] = {0x63, 0xF0, 0x31, 1, 0x0F, 0x0B, (uint8_t)address, 0, 3,
-                            0x22, (uint8_t)(identifier >> 8), (uint8_t)identifier};
+// Permit only the read services used by Check and the diagnostic snapshot.
+std::vector<uint8_t> readValue(nbt::most::Client& most, unsigned target, unsigned address,
+                               unsigned service, unsigned identifier) {
+    if (service != 0x22 && service != 0x19 && service != 0x01)
+        return std::vector<uint8_t>();
+    const bool obd = service == 0x01;
+    const unsigned size = obd ? 2 : 3;
+    const uint8_t data[] = {0x63, 0xF0, 0x31, 1, 0x0F, 0x0B, (uint8_t)address, 0,
+                            (uint8_t)size, (uint8_t)service,
+                            (uint8_t)(obd ? identifier : identifier >> 8), (uint8_t)identifier};
+    const uint8_t prefix[] = {(uint8_t)(service + 0x40), data[10], data[11]};
     nbt::most::Msg m;
     m.dst = target; m.src = 0; m.fblock = 0x06; m.inst = 0xF0; m.fkt = 0x050; m.opType = 0;
     m.txType = 0; m.varTag = 1; m.varVal = 0; m.hdrTag = 0xFFFFu;
-    m.data.assign(data, data + sizeof(data));
+    m.data.assign(data, data + 9 + size);
     pthread_mutex_lock(&lock);
-    ecu = address; did = identifier; answered = false; result.clear();
+    ecu = address;
+    expected.assign(prefix, prefix + (service == 0x22 ? 3 : 2));
+    answered = false;
+    result.clear();
     pthread_mutex_unlock(&lock);
     if (!most.send(m)) return std::vector<uint8_t>();
     for (int i = 0; i < 80; ++i) {
@@ -68,7 +85,35 @@ std::vector<uint8_t> readDid(nbt::most::Client& most, unsigned target, unsigned 
     return std::vector<uint8_t>();
 }
 
-int check() {
+std::vector<uint8_t> readDid(nbt::most::Client& most, unsigned target, unsigned address,
+                             unsigned identifier) {
+    const std::vector<uint8_t> reply = readValue(most, target, address, 0x22, identifier);
+    if (reply.size() < 3 || reply[0] != 0x62) return std::vector<uint8_t>();
+    return std::vector<uint8_t>(reply.begin() + 3, reply.end());
+}
+
+void printRaw(const char* label, const std::vector<uint8_t>& reply) {
+    printf("SNAPSHOT %s:", label);
+    if (reply.empty()) printf(" unavailable");
+    for (size_t i = 0; i < reply.size(); ++i) printf(" %02X", (unsigned)reply[i]);
+    puts("");
+    fflush(stdout);
+}
+
+void printDtc(const char* label, const std::vector<uint8_t>& reply) {
+    printRaw(label, reply);
+    if (reply.size() < 3 || reply[0] != 0x59 || reply[1] != 0x02 ||
+        (reply.size() - 3) % 4 != 0) return;
+    if (reply.size() == 3) printf("SNAPSHOT %s: no matching records\n", label);
+    for (size_t i = 3; i < reply.size(); i += 4) {
+        printf("SNAPSHOT %s %02X%02X%02X status=%02X\n", label,
+               (unsigned)reply[i], (unsigned)reply[i + 1],
+               (unsigned)reply[i + 2], (unsigned)reply[i + 3]);
+    }
+    fflush(stdout);
+}
+
+int check(bool snapshot) {
     nbt::most::Client most;
     most.setInfoTap(&registry, NULL);
     most.addDevCtrl(0x06F0);
@@ -91,6 +136,26 @@ int check() {
         else printf("XDRIVE %s unavailable\n", names[i]);
     }
     printf("XDRIVE STATUS %s\n", compatibility(ids[0], ids[1], ids[2]));
+    if (snapshot) {
+        printRaw("DSC DBE1", readValue(most, target, 0x29, 0x22, 0xDBE1));
+        printRaw("LMV 4002", readValue(most, target, 0x19, 0x22, 0x4002));
+        const std::vector<uint8_t> rpm = readValue(most, target, 0x12, 0x01, 0x0C);
+        printRaw("RPM PID 0C", rpm);
+        if (rpm.size() == 4 && rpm[0] == 0x41) printf("SNAPSHOT RPM %.2f\n", ((rpm[2] << 8) | rpm[3]) / 4.0);
+        const std::vector<uint8_t> speed = readValue(most, target, 0x12, 0x01, 0x0D);
+        printRaw("speed PID 0D", speed);
+        if (speed.size() == 3 && speed[0] == 0x41) printf("SNAPSHOT speed %u km/h\n", (unsigned)speed[2]);
+        const std::vector<uint8_t> selector = readValue(most, target, 0x18, 0x22, 0xDA27);
+        printRaw("EGS DA27 selector", selector);
+        if (ids[2] == 0x0F14B0 && selector.size() == 9 && selector[0] == 0x62 &&
+            selector[3] == 0 && selector[4] >= 1 && selector[4] <= 4) {
+            printf("SNAPSHOT selector display %c\n", "PRND"[selector[4] - 1]);
+        }
+        printDtc("DSC DTC", readValue(most, target, 0x29, 0x19, 0x02FF));
+        printDtc("LMV DTC", readValue(most, target, 0x19, 0x19, 0x02FF));
+        fflush(stdout);
+        _exit(0);
+    }
     const std::vector<uint8_t> function = readDid(most, target, 0x29, 0xDBE1);
     if (function.size() == 1) printf("XDRIVE DSC_LMV_FUNCTION %02X\n", function[0]);
     else puts("XDRIVE DSC_LMV_FUNCTION unavailable");

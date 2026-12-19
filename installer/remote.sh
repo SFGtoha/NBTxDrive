@@ -29,6 +29,20 @@ logs)
         echo "=== $name ==="
         if test -f "$file"; then tail -c 65536 "$file"; else echo '(missing)'; fi
     done
+    echo
+    echo "=== live diagnostic snapshot (read only) ==="
+    if ! mkdir "$tmp"; then
+        echo '(snapshot unavailable: installer busy)'
+        exit 0
+    fi
+    trap 'rm -rf "$tmp"' EXIT
+    if ! cat > "$tmp/snapshot" || ! chmod 700 "$tmp/snapshot"; then
+        echo '(snapshot unavailable: upload failed)'
+        exit 0
+    fi
+    result=0
+    "$tmp/snapshot" --snapshot || result=$?
+    if test "$result" != 0; then echo "(snapshot incomplete: exit $result)"; fi
     exit 0 ;;
 esac
 mkdir "$tmp" || { echo "Installer busy. If interrupted, restart iDrive and retry."; exit 1; }

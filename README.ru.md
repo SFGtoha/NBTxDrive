@@ -1,9 +1,9 @@
 # NBTxDrive
 
 > [!WARNING]
-> **Обновление с v0.1.3-beta.** Старая версия могла разрешить переключение вне P. Обновитесь до v0.1.4. [Подробнее](COMPATIBILITY.md#gsb231).
+> **Обновление с v0.1.3-beta.** Старая версия могла разрешить переключение вне P. Обновитесь до v0.1.5. [Подробнее](COMPATIBILITY.md#gsb231).
 
-**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.4/NBTxDrive-v0.1.4-windows.zip>)** · [Все версии](https://github.com/SFGtoha/NBTxDrive/releases) · [Совместимость](COMPATIBILITY.md) · [English](README.md) · [Сообщить об ошибке](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
+**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.5/NBTxDrive-v0.1.5-windows.zip>)** · [Все версии](https://github.com/SFGtoha/NBTxDrive/releases) · [Совместимость](COMPATIBILITY.md) · [English](README.md) · [Сообщить об ошибке](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
 
 Распакуйте архив на компьютере и запустите **`NBTxDrive-Installer-GUI.exe`**. Если скачали проект через зелёную кнопку **Code → Download ZIP**, у вас архив с исходным кодом. Установщик лежит в ZIP для Windows по ссылке выше.
 
@@ -56,9 +56,9 @@ NBTxDrive добавляет пункт **Мультимедиа → xDrive** в
 
 ## Частые вопросы
 
-- **В архиве нет EXE.** Скачайте [ZIP для Windows](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.4/NBTxDrive-v0.1.4-windows.zip>) на компьютер. Файл с расширением [`.sha256`](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.4/NBTxDrive-v0.1.4-windows.zip.sha256>) содержит контрольную сумму.
+- **В архиве нет EXE.** Скачайте [ZIP для Windows](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.5/NBTxDrive-v0.1.5-windows.zip>) на компьютер. Файл с расширением [`.sha256`](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.5/NBTxDrive-v0.1.5-windows.zip.sha256>) содержит контрольную сумму.
 - **Ошибка подключения.** Проверьте ENET, адрес NBT, доступ по SSH и пароль root. Скопируйте точный текст ошибки из окна.
-- **Как отправить логи?** До перезапуска нажмите **Сохранить логи** и выберите файл. В него попадут журнал проверки из меню и до двух последних журналов переключения. Пометка `(missing)` означает, что журнал недоступен. При ошибке установщика отдельно скопируйте текст из окна. Уберите VIN, пароли и личные данные перед [отправкой отчёта](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml).
+- **Как отправить логи?** До перезапуска нажмите **Сохранить логи** и выберите файл. В файл попадут доступные журналы меню и переключения, а также свежий снимок без записи в блоки. В нём есть сырые ответы DSC и LMV, обороты, скорость, данные селектора EGS и коды ошибок DSC/LMV со статусами. Экспорт доступен по SSH и без установки плагина. Версию NBT в отчёте о совместимости укажите вручную. Пометка `(missing)` означает, что журнал недоступен. При ошибке установщика отдельно скопируйте текст из окна. Уберите VIN, пароли и личные данные перед [отправкой отчёта](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml).
 - **Как удалить плагин?** Продолжайте только если статус уже **xDrive ON**. Нажмите **Удалить**, введите `UNINSTALL`, затем нажмите **Перезапустить NBT**.
 
 [Лицензия](LICENSE) · [Авторство и сторонние компоненты](NOTICE.md)
