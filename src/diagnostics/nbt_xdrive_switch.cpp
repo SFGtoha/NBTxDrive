@@ -1,5 +1,5 @@
 #include "compatibility.hpp"
-#include "gsb231_park.h"
+#include "egs_park.h"
 #include "park_setting.hpp"
 #include "most/client.hpp"
 #include <stdio.h>
@@ -116,8 +116,7 @@ int changeMode(bool enable) {
     bool park = false;
     if (checkPark) {
         const std::vector<uint8_t> display = exchange(most, target, 0x18, read, 0xDA27);
-        park = softwareId(egs, 3) == 0x0F14B0 && !display.empty() &&
-               gsb231Park(&display[0], display.size());
+        park = !display.empty() && egsPark(softwareId(egs, 3), &display[0], display.size());
     }
     printf("XDRIVE PARK_CHECK %s\n", checkPark ? "enabled" : "disabled");
     clock_gettime(CLOCK_MONOTONIC, &now);

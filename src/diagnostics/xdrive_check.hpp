@@ -1,4 +1,5 @@
 #include "compatibility.hpp"
+#include "egs_park.h"
 #ifndef NBT_XDRIVE_CHECK_HPP
 #define NBT_XDRIVE_CHECK_HPP
 
@@ -147,8 +148,10 @@ int check(bool snapshot) {
         if (speed.size() == 3 && speed[0] == 0x41) printf("SNAPSHOT speed %u km/h\n", (unsigned)speed[2]);
         const std::vector<uint8_t> selector = readValue(most, target, 0x18, 0x22, 0xDA27);
         printRaw("EGS DA27 selector", selector);
-        if (ids[2] == 0x0F14B0 && selector.size() == 9 && selector[0] == 0x62 &&
-            selector[3] == 0 && selector[4] >= 1 && selector[4] <= 4) {
+        if (!selector.empty() && egsPark(ids[2], &selector[0], selector.size())) {
+            puts("SNAPSHOT selector display P");
+        } else if (ids[2] == 0x0F14B0 && selector.size() == 9 && selector[0] == 0x62 &&
+            selector[3] == 0 && selector[4] >= 2 && selector[4] <= 4) {
             printf("SNAPSHOT selector display %c\n", "PRND"[selector[4] - 1]);
         }
         printDtc("DSC DTC", readValue(most, target, 0x29, 0x19, 0x02FF));

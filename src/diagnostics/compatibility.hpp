@@ -13,6 +13,7 @@ struct Configuration {
 // Only add complete combinations verified on the vehicle.
 static const Configuration verified[] = {
     {0x0F1BD0, 0x0F1480, 0x0F14B0}, // X5 F15 2014, NBT_M15392A
+    {0x0F1BD0, 0x0F1480, 0x0F14B8}, // X5 F15 2016, NBT_L15325B (P snapshot, #5)
     {0x0F1620, 0x0F1480, 0x0F14B0}, // X3 F25 2013, HU_NBT SWFL 003.009.004
 };
 

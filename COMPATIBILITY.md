@@ -11,6 +11,7 @@
 | BMW | Head unit / ГУ | DSC | LMV | EGS | Test / Проверка |
 | --- | --- | --- | --- | --- | --- |
 | X5 F15 · 2014 | NBT_M15392A | `0F1BD0` | `0F1480` | `0F14B0` | Developer vehicle / Автомобиль разработчика |
+| X5 F15 30d xDrive · 2016 | NBT_L15325B | `0F1BD0` | `0F1480` | `0F14B8` | **Verified** · Подтверждено чтение в P на месте. ON/OFF не проверяли. / Stationary P reading confirmed. ON/OFF untested. [#5](https://github.com/SFGtoha/NBTxDrive/issues/5#issuecomment-7870641218) |
 | X3 F25 xDrive · 2013 | Original NBT · HU_NBT SWFL `003.009.004` | `0F1620` | `0F1480` | `0F14B0` | ON и OFF успешно проверены на месте, в P, при работающем двигателе / ON and OFF passed while stationary in P with the engine running. [#4](https://github.com/SFGtoha/NBTxDrive/issues/4) |
 
 > **F15 · GSB231** — Проверка P в v0.1.3-beta ненадёжна. Обновитесь до v0.1.4.
@@ -23,7 +24,6 @@
 | --- | --- | --- | --- | --- | --- |
 | 428i xDrive · 2014 | `NBT_H14174A` | `0F1860` | `0F1480` | `0F14B0` | Только чтение / Read-only. DSC `00`, LMV `60`. [#2](https://github.com/SFGtoha/NBTxDrive/issues/2) |
 | 3 Series GT F34 xDrive · 2015 · N26 | Original NBT, version unknown / Штатная NBT, версия неизвестна | `0F1860` | `0F1480` | `0F14B0` | Только чтение / Read-only. DSC `00`, LMV `60` при заглушённом двигателе / engine off. [#3](https://github.com/SFGtoha/NBTxDrive/issues/3) |
-| X5 F15 30d xDrive · 2016 | Original NBT, version unknown / Штатная NBT, версия неизвестна | `0F1BD0` | `0F1480` | `0F14B8` | Только чтение / Read-only. Установка и открытие меню подтверждены владельцем, ожидается лог / Owner reports successful installation and menu access; diagnostic log pending. [#5](https://github.com/SFGtoha/NBTxDrive/issues/5) |
 
 Кузов уточняется. Ожидается повторный замер после обычного запуска двигателя в P. Переключение для этой комбинации остаётся заблокировано.
 
@@ -35,7 +35,7 @@ Chassis code pending. A repeat check after normal startup with the engine runnin
 
 - **Установка.** При отсутствии любого ID установщик блокирует установку. Для другой полностью прочитанной комбинации он запрашивает подтверждение.
 - **Переключение.** С версии v0.1.3-beta плагин повторно проверяет все три ID перед каждым переключением. При несовпадении хотя бы одного ID доступна только диагностика. Если блок не ответил, переключение блокируется.
-- **Результат тестов.** На стоянке и закрытой площадке проверили оба режима. В OFF машина вела себя как заднеприводная. После возврата в ON журнал показал DSC `01` и LMV `20`. Предупреждения описаны в [инструкции](README.ru.md).
+- **Результат тестов на X5 F15 2014 года.** На стоянке и закрытой площадке проверили оба режима. В OFF машина вела себя как заднеприводная. После возврата в ON журнал показал DSC `01` и LMV `20`. Предупреждения описаны в [инструкции](README.ru.md).
 
 Для новой комбинации достаточно прислать результат проверки. Укажите модель, год, версию NBT и три ID. Если блок не ответил, напишите `Unknown`. Не переключайте привод для отчёта.
 
@@ -45,7 +45,7 @@ Compare all three software IDs from **Check compatibility**. Cars of the same ye
 
 - **Installation.** Any missing ID blocks installation. A fully identified, untested combination requires confirmation.
 - **Switching.** Starting with v0.1.3-beta the plugin checks all three IDs before each switch. A mismatch allows diagnostics only. A missing ID blocks switching.
-- **Test results.** Stationary and closed-course tests on this vehicle showed rear-drive behavior in OFF. Returning to ON restored DSC `01` and LMV `20` in the log. See the [guide](README.md) for observed warnings.
+- **Test results.** Stationary and closed-course tests on the 2014 X5 F15 showed rear-drive behavior in OFF. Returning to ON restored DSC `01` and LMV `20` in the log. See the [guide](README.md) for observed warnings.
 
 Check-only reports are welcome. Include the vehicle, year, NBT version and three IDs. Use `Unknown` for missing IDs. Please do not switch modes for a report.
 
@@ -70,6 +70,12 @@ The reference includes IDs from other generations for identification only. No ad
 - **DSC** · `DBE1` — функция LMV / LMV function.
 - **LMV_01** · `4002` — заданный момент / requested torque. Не измеряет момент на колёсах / does not measure wheel torque.
 - **EGS** · `DA2E` — текущая передача / current gear. `DA27` — индикация и положение селектора / selector display and position. `4001` — положение селектора / selector position.
+
+### GKEB23TU
+
+На X5 F15 2016 года с EGS `0F14B8` при 708,5 об/мин и 0 км/ч ответ в P совпал с ответом GSB231 на X5 F15 2014 года — `62 DA 27 00 01 00 00 00 00`. Для проверки P требуется полное совпадение. Данные для R, N и D на этой машине пока не получены. Статус **Verified** разрешает переключение для указанной комбинации ПО при выполнении условий плагина. Само переключение на этом автомобиле пока не проверяли.
+
+On the 2016 X5 F15 with EGS `0F14B8`, the P reading at 708.5 rpm and 0 km/h matched the 2014 GSB231 response exactly. The Park check requires the full frame shown above. No R, N or D samples are available for this car. **Verified** allows this software combination to switch modes when the plugin conditions are met. Switching on this vehicle remains untested.
 
 ### GSB231
 
