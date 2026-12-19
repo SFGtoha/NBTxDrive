@@ -33,7 +33,7 @@ body:
     id: installer_version
     attributes:
       label: NBTxDrive installer release / Версия установщика
-      placeholder: v0.1.6
+      placeholder: v0.1.7
     validations:
       required: true
   - type: input
