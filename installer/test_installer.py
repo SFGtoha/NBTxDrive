@@ -59,12 +59,26 @@ class InstallerTests(unittest.TestCase):
                 self.assertIn("iDrive", s.diagnosis(EOFError(), "remote"))
 
     def test_connection_read_only(self):
-        with patch.object(gui, "events", queue.Queue(), create=True), patch.object(gui.paramiko, "SSHClient"), \
+        with patch.object(gui, "events", queue.Queue(), create=True), patch.object(gui.paramiko, "SSHClient") as ssh, \
                 patch.object(gui, "remote", return_value=(0, "ABSENT")) as remote:
             gui.work("connection", "example.invalid", "sample")
+            self.assertEqual(ssh.return_value.__enter__.return_value.connect.call_args.kwargs["port"], 22)
             self.assertEqual(remote.call_count, 1)
             self.assertEqual(remote.call_args.args[1], "version")
             self.assertEqual([x[0] for x in gui.events.queue], ["log", "installed", "done"])
+
+    def test_custom_ssh_port(self):
+        for value, expected in (("1", 1), ("22", 22), (" 031 ", 31), ("65535", 65535)):
+            self.assertEqual(s.parse_ssh_port(value), expected)
+        for value in ("", "0", "-1", "+31", "3 1", "3.1", "65536", "３１"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                s.parse_ssh_port(value)
+        with patch.object(gui, "events", queue.Queue(), create=True), patch.object(gui.paramiko, "SSHClient") as ssh:
+            connect = ssh.return_value.__enter__.return_value.connect
+            connect.side_effect = ConnectionRefusedError()
+            gui.work("logs", "example.invalid", "sample", 31)
+            self.assertEqual(connect.call_args.kwargs["port"], 31)
+            self.assertIn("31", gui.events.queue[0][1])
 
     def test_password_redacted(self):
         with patch.object(gui, "events", queue.Queue(), create=True), patch.object(gui.paramiko, "SSHClient") as ssh:

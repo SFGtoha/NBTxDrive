@@ -16,8 +16,8 @@ from zipfile import ZipFile
 
 import paramiko
 
-from support import (HostChanged, HostStoreError, diagnosis, display_reply, installed_version,
-                     latest_release, tr, update_error, version_key)
+from support import (DEFAULT_SSH_PORT, HostChanged, HostStoreError, diagnosis, display_reply,
+                     installed_version, latest_release, parse_ssh_port, tr, update_error, version_key)
 
 ROOT = Path(__file__).resolve().parent
 
@@ -144,12 +144,12 @@ def compare_plugin():
             log(tr("A newer plugin is available: ", "Доступно обновление плагина: ") + tag)
 
 
-def work(action, host, password):
+def work(action, host, password, port=DEFAULT_SSH_PORT):
     stage = "connect"
     try:
         with paramiko.SSHClient() as client:
             client.set_missing_host_key_policy(TrustHost())
-            client.connect(host, username="root", password=password, look_for_keys=False,
+            client.connect(host, port=port, username="root", password=password, look_for_keys=False,
                            allow_agent=False, timeout=10, banner_timeout=15, auth_timeout=15)
             stage = "remote"
             events.put(("log", tr("SSH connected. Login successful.", "SSH подключён. Вход выполнен.")))
@@ -194,7 +194,7 @@ def work(action, host, password):
             if action == "logs" and code == 0:
                 events.put(("save", text))
     except Exception as error:
-        events.put(("log", diagnosis(error, stage)))
+        events.put(("log", diagnosis(error, stage, port)))
         if not isinstance(error, (HostChanged, HostStoreError)):
             detail = str(error)
             if password:
@@ -230,6 +230,13 @@ def start(action):
     if not address:
         messagebox.showerror(tr("NBT address", "Адрес NBT"), tr("Enter the NBT address.", "Укажите адрес NBT."), parent=window)
         return
+    try:
+        port = parse_ssh_port(ssh_port.get())
+    except ValueError:
+        messagebox.showerror(tr("SSH port", "Порт SSH"),
+                             tr("Enter a port from 1 to 65535.", "Укажите порт от 1 до 65535."), parent=window)
+        ssh_port.focus_set()
+        return
     if not password.get():
         messagebox.showerror(tr("Root password", "Пароль root"),
                              tr("Enter the NBT root password.", "Введите пароль root от NBT."), parent=window)
@@ -241,11 +248,13 @@ def start(action):
         status.set(tr("Checking…", "Проверка…"))
     password.configure(state="disabled")
     host.configure(state="disabled")
+    ssh_port.configure(state="disabled")
     report_button.configure(state="disabled")
     for button in buttons:
         button.configure(state="disabled")
-    log(tr("Connecting to ", "Подключение к ") + address + ":22…")
-    threading.Thread(target=work, args=(action, address, password.get()), daemon=True).start()
+    endpoint = f"[{address}]:{port}" if ":" in address else f"{address}:{port}"
+    log(tr("Connecting to ", "Подключение к ") + endpoint + "…")
+    threading.Thread(target=work, args=(action, address, password.get(), port), daemon=True).start()
 
 
 def poll():
@@ -291,6 +300,7 @@ def poll():
                     status.set(tr("Check failed. See log.", "Ошибка проверки. См. журнал."))
                 password.configure(state="normal")
                 host.configure(state="normal")
+                ssh_port.configure(state="normal")
                 if report_link.get():
                     report_button.configure(state="normal")
                 for button in buttons:
@@ -334,11 +344,15 @@ if __name__ == "__main__":
     fields.columnconfigure(1, weight=1)
     ttk.Label(fields, text=tr("NBT address", "Адрес NBT")).grid(row=0, column=0, sticky="w")
     ttk.Label(fields, text=tr("Root password", "Пароль root")).grid(row=1, column=0, sticky="w", pady=6)
+    ttk.Label(fields, text=tr("SSH port", "Порт SSH")).grid(row=2, column=0, sticky="w")
     host = ttk.Entry(fields)
     host.insert(0, "169.254.199.99")
     password = ttk.Entry(fields, show="•")
+    port_var = tk.StringVar(value=str(DEFAULT_SSH_PORT))
+    ssh_port = ttk.Entry(fields, textvariable=port_var, width=8)
     host.grid(row=0, column=1, sticky="ew", padx=(12, 0))
     password.grid(row=1, column=1, sticky="ew", padx=(12, 0))
+    ssh_port.grid(row=2, column=1, sticky="w", padx=(12, 0))
     actions = ttk.Frame(frame)
     actions.pack(fill="x")
     buttons = []
@@ -363,6 +377,7 @@ if __name__ == "__main__":
     address_var = tk.StringVar(value=host.get())
     host.configure(textvariable=address_var)
     address_var.trace_add("write", clear_result)
+    port_var.trace_add("write", clear_result)
     clear_result()
     journal = ttk.Frame(frame)
     journal.pack(fill="both", expand=True, pady=(14, 0))

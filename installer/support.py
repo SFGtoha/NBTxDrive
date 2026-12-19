@@ -17,10 +17,18 @@ def russian():
 
 
 RU = russian()
+DEFAULT_SSH_PORT = 22
 
 
 def tr(en, ru):
     return ru if RU else en
+
+
+def parse_ssh_port(text):
+    value = text.strip().lstrip("0")
+    if not re.fullmatch(r"[0-9]{1,5}", value) or int(value) > 65535:
+        raise ValueError("SSH port must be in 1..65535")
+    return int(value)
 
 
 def version_key(tag):
@@ -86,7 +94,7 @@ class HostStoreError(Exception):
     pass
 
 
-def diagnosis(error, stage):
+def diagnosis(error, stage, port=DEFAULT_SSH_PORT):
     if isinstance(error, (HostChanged, paramiko.BadHostKeyException)):
         return tr("NBT key changed. Connection blocked. Verify the car and address. See README before resetting trust.",
                   "Ключ NBT изменился. Подключение заблокировано. Проверьте автомобиль и адрес. См. инструкцию в README.")
@@ -108,11 +116,11 @@ def diagnosis(error, stage):
         error = next(iter(error.errors.values()), error)
     number = getattr(error, "winerror", None) or getattr(error, "errno", None)
     if isinstance(error, ConnectionRefusedError) or number == 10061:
-        return tr("Port 22 refused the connection. Check the NBT address and enable SSH.",
-                  "Порт 22 отклонил подключение. Проверьте адрес NBT и включён ли SSH.")
+        return tr(f"Port {port} refused the connection. Check the NBT address and enable SSH.",
+                  f"Порт {port} отклонил подключение. Проверьте адрес NBT и включён ли SSH.")
     if isinstance(error, (paramiko.SSHException, EOFError, ConnectionResetError)):
-        return tr("SSH handshake failed. Check that port 22 serves SSH and iDrive has finished starting.",
-                  "Не удалось согласовать SSH. Проверьте службу SSH на порту 22 и дождитесь запуска iDrive.")
+        return tr(f"SSH handshake failed. Check that port {port} serves SSH and iDrive has finished starting.",
+                  f"Не удалось согласовать SSH. Проверьте службу SSH на порту {port} и дождитесь запуска iDrive.")
     if isinstance(error, TimeoutError) or number == 10060:
         return tr("NBT did not respond in time. Check ENET, NBT power, IP address and firewall.",
                   "NBT не ответил вовремя. Проверьте кабель ENET, питание NBT, IP-адрес и брандмауэр.")
