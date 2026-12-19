@@ -8,14 +8,16 @@
 namespace xdrive {
 struct Configuration {
     unsigned dsc, lmv, egs;
+    unsigned readOnlyEme; // Nonzero profiles verify diagnostics only.
 };
 
 // Only add complete combinations verified on the vehicle.
 static const Configuration verified[] = {
-    {0x0F1BD0, 0x0F1480, 0x0F14B0}, // X5 F15 2014, NBT_M15392A
-    {0x0F1BD0, 0x0F1480, 0x0F14B8}, // X5 F15 2016, NBT_L15325B (P snapshot, #5)
-    {0x0F1860, 0x0F1480, 0x0F14B0}, // 428i and F34 (#2, #3), P snapshot on 428i
-    {0x0F1620, 0x0F1480, 0x0F14B0}, // X3 F25 2013, HU_NBT SWFL 003.009.004
+    {0x0F1BD0, 0x0F1480, 0x0F14B0, 0}, // X5 F15 2014, NBT_M15392A
+    {0x0F1BD0, 0x0F1480, 0x0F14B8, 0}, // X5 F15 2016, NBT_L15325B (P snapshot, #5)
+    {0x0F1BD0, 0x0F1480, 0x0F1F20, 0x0F1DE0}, // X5 F15 40e, #8
+    {0x0F1860, 0x0F1480, 0x0F14B0, 0}, // 428i and F34 (#2, #3), P snapshot on 428i
+    {0x0F1620, 0x0F1480, 0x0F14B0, 0}, // X3 F25 2013, HU_NBT SWFL 003.009.004
 };
 
 inline unsigned softwareId(const std::vector<uint8_t>& data, size_t offset = 0) {
@@ -27,11 +29,14 @@ inline unsigned softwareId(const std::vector<uint8_t>& data, size_t offset = 0) 
     return id == 0xFFFFFF ? 0 : id;
 }
 
-inline const char* compatibility(unsigned dsc, unsigned lmv, unsigned egs) {
+inline const char* compatibility(unsigned dsc, unsigned lmv, unsigned egs, unsigned eme = 0) {
     if (!dsc || !lmv || !egs) return "Identification failed";
     for (size_t i = 0; i < sizeof(verified) / sizeof(verified[0]); ++i) {
         const Configuration& row = verified[i];
-        if (row.dsc == dsc && row.lmv == lmv && row.egs == egs) return "Verified";
+        if (row.dsc != dsc || row.lmv != lmv || row.egs != egs) continue;
+        if (row.readOnlyEme)
+            return eme == row.readOnlyEme ? "Verified (read-only)" : "Diagnostic only";
+        return "Verified";
     }
     return "Diagnostic only";
 }

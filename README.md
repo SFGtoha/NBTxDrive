@@ -37,6 +37,7 @@ The installer uses Russian on Windows with a Russian display language and Englis
 
 | Installer result | What to do |
 | --- | --- |
+| Verified (read-only) | The 40e profile matches all four software IDs, including EME. Install to check READY and xDrive status. Switching is disabled. |
 | Verified | All three IDs match a supported combination. See the matrix for vehicle test results. The plugin rechecks compatibility before switching. |
 | Diagnostic only | Type `I CONFIRM` to install for diagnostics. Switching is blocked. |
 | Identification failed | An ID could not be read. Installation and switching are blocked. Check the connection and retry. |

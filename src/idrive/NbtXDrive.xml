@@ -28,8 +28,8 @@
       <hmiState id="10" textModel="3" text="xDrive">
         <components>
           <label id="12" model="4" text="Status: Checking..."><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
-          <button id="15" action="18" model="7" text="xDrive ON"/>
-          <button id="14" action="17" model="6" text="xDrive OFF"/>
+          <button id="15" action="18" model="7" text="xDrive ON"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></button>
+          <button id="14" action="17" model="6" text="xDrive OFF"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></button>
           <label id="16" model="8" text="Engine running, speed 0"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <label id="21" model="19" text="Selector in P"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <button id="23" action="24" model="26" text="Settings"/>
@@ -39,7 +39,7 @@
         <components>
           <checkbox id="31" action="36" model="37" textModel="27" text="Check selector in P"/>
           <label id="32" model="28" text="About"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
-          <label id="33" model="22" text="NBTxDrive v0.1.9"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="33" model="22" text="NBTxDrive v0.1.10-beta.1"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <label id="34" model="29" text="© 2026 notna_ninixus"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <label id="35" model="30" text="github.com/SFGtoha/NBTxDrive"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
         </components>

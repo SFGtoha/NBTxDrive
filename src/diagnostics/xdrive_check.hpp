@@ -115,25 +115,28 @@ void printDtc(const char* label, const std::vector<uint8_t>& reply) {
     fflush(stdout);
 }
 
-void printHybridSnapshot(nbt::most::Client& most, unsigned target) {
+unsigned readHybrid(nbt::most::Client& most, unsigned target, bool snapshot) {
     const unsigned address = 0x3A;
     const std::vector<uint8_t> identity = readValue(most, target, address, 0x22, 0xF150);
-    printRaw("EME 3A F150", identity);
+    if (snapshot) printRaw("EME 3A F150", identity);
     const unsigned id = identity.size() >= 6 && identity[0] == 0x62 &&
         identity[1] == 0xF1 && identity[2] == 0x50 ? softwareId(identity, 3) : 0;
     const char* profile = emeProfile(id);
-    if (id) printf("SNAPSHOT EME ID %06X %s\n", id, profile ? profile : "unknown profile");
-    else puts("SNAPSHOT EME ID unavailable");
-    if (!profile) {
-        puts("SNAPSHOT EME READY unknown (DE00 skipped, no matching profile)");
-        return;
+    if (id) printf("XDRIVE EME %06X\n", id);
+    else puts("XDRIVE EME unavailable");
+    if (snapshot && id) printf("SNAPSHOT EME ID %06X %s\n", id, profile ? profile : "unknown profile");
+    int ready = -1;
+    if (profile) {
+        const std::vector<uint8_t> state = readValue(most, target, address, 0x22, 0xDE00);
+        if (snapshot) printRaw("EME DE00", state);
+        ready = emeReady(id, state.empty() ? NULL : &state[0], state.size());
     }
-    const std::vector<uint8_t> state = readValue(most, target, address, 0x22, 0xDE00);
-    printRaw("EME DE00", state);
-    const int ready = emeReady(id, state.empty() ? NULL : &state[0], state.size());
-    if (ready < 0) puts("SNAPSHOT EME READY unknown (missing or unexpected DE00)");
-    else printf("SNAPSHOT EME READY %s (STAT_FAHRB=%d, experimental)\n",
-                ready ? "ON" : "OFF", ready);
+    printf("XDRIVE READY %d\n", ready);
+    if (snapshot) {
+        if (ready < 0) puts("SNAPSHOT EME READY unknown");
+        else printf("SNAPSHOT EME READY %s (STAT_FAHRB=%d)\n", ready ? "ON" : "OFF", ready);
+    }
+    return id;
 }
 
 int check(bool snapshot) {
@@ -158,7 +161,10 @@ int check(bool snapshot) {
         if (ids[i]) printf("XDRIVE %s %06X\n", names[i], ids[i]);
         else printf("XDRIVE %s unavailable\n", names[i]);
     }
-    printf("XDRIVE STATUS %s\n", compatibility(ids[0], ids[1], ids[2]));
+    const bool hybrid = hybridSnapshot(ids[2]);
+    const unsigned eme = hybrid ? readHybrid(most, target, snapshot) : 0;
+    const char* profile = compatibility(ids[0], ids[1], ids[2], eme);
+    printf("XDRIVE STATUS %s\n", profile);
     if (snapshot) {
         printRaw("DSC DBE1", readValue(most, target, 0x29, 0x22, 0xDBE1));
         printRaw("LMV 4002", readValue(most, target, 0x19, 0x22, 0x4002));
@@ -176,11 +182,15 @@ int check(bool snapshot) {
             selector[3] == 0 && selector[4] >= 2 && selector[4] <= 4) {
             printf("SNAPSHOT selector display %c\n", "PRND"[selector[4] - 1]);
         }
-        if (hybridSnapshot(ids[2])) printHybridSnapshot(most, target);
         printDtc("DSC DTC", readValue(most, target, 0x29, 0x19, 0x02FF));
         printDtc("LMV DTC", readValue(most, target, 0x19, 0x19, 0x02FF));
         fflush(stdout);
         _exit(0);
+    }
+    if (!hybrid && !strcmp(profile, "Verified")) {
+        const std::vector<uint8_t> rpm = readValue(most, target, 0x12, 0x01, 0x0C);
+        if (rpm.size() == 4 && rpm[0] == 0x41 && rpm[1] == 0x0C && !rpm[2] && !rpm[3])
+            puts("XDRIVE ENGINE_STOPPED 1");
     }
     const std::vector<uint8_t> function = readDid(most, target, 0x29, 0xDBE1);
     if (function.size() == 1) printf("XDRIVE DSC_LMV_FUNCTION %02X\n", function[0]);

@@ -80,6 +80,19 @@ class Transaction(unittest.TestCase):
         self.invoke("install", 6)
         self.assertEqual(old.read_bytes(), b"old")
 
+    def test_verified_read_only(self):
+        profile = "Verified (read-only)"
+        result = self.invoke("check", status=profile)
+        self.assertIn(b"XDRIVE STATUS Verified (read-only)", result)
+        self.assertIn(b"Switching is blocked", result)
+        self.invoke("install", status=profile)
+        xml = self.plugin / "NbtXDrive.xml"
+        for previous in (b"v0.1.8", b"v0.1.9"):
+            xml.write_bytes(xml.read_bytes().replace(gui.VERSION.encode(), previous))
+            self.invoke("update", status=profile)
+            self.assertEqual(gui.installed_version(xml.read_text("utf8")), gui.VERSION)
+            self.invoke("verify")
+
     def test_guardrails(self):
         self.invoke("install")
         self.invoke("update", 3, "Diagnostic only")

@@ -94,9 +94,12 @@ if test "$1" = verify; then
 fi
 result=0
 ./nbt_xdrive_check > "$tmp/check.txt" 2>&1 || result=$?
-grep -E '^XDRIVE (DSC|LMV|EGS) [[:xdigit:]]{6}$' "$tmp/check.txt" || true
+grep -E '^XDRIVE (DSC|LMV|EGS|EME) [[:xdigit:]]{6}$' "$tmp/check.txt" || true
 if test "$result" = 0 && grep -qx 'XDRIVE STATUS Verified' "$tmp/check.txt"; then
     echo 'XDRIVE STATUS Verified'
+elif test "$result" = 0 && grep -qx 'XDRIVE STATUS Verified (read-only)' "$tmp/check.txt"; then
+    echo 'XDRIVE STATUS Verified (read-only)'
+    echo 'Switching is blocked. Installation is for diagnostics only.'
 elif test "$result" = 0 && grep -qx 'XDRIVE STATUS Diagnostic only' "$tmp/check.txt"; then
     echo 'XDRIVE STATUS Diagnostic only'
     echo 'Switching is blocked. Installation is for diagnostics only.'

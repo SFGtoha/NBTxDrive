@@ -1,3 +1,4 @@
+#include "status.h"
 #include "nbt_image_abi.hpp"
 #include "../diagnostics/park_setting.hpp"
 #include <fcntl.h>
@@ -92,17 +93,20 @@ bool runWorker(const char* tool,const char* log,const char* rc) {
 
 const unsigned kXdriveModeModel=4;
 
-unsigned xdriveMode(int status,unsigned function,unsigned qualifier,const char* action) {
-    if(!strcmp(action,"blocked"))return 12;
-    if(!strcmp(action,"unsupported"))return 13;
-    if(status==0&&function<=0xFF){
-        if(function==1&&qualifier==0x20)return 15;
-        if(function==0&&(qualifier==0x28||qualifier==0x70||qualifier==0xE8))return 14;
-        if(function==0&&qualifier==0xE0)return 10;
-        if(qualifier==0x60)return 11;
+bool g_switchAllowed=false;
+bool g_hybrid=false;
+
+void showDriveControls(bool allowed) {
+    g_switchAllowed=allowed;
+    static const bmw::Parcel* const yes=new bmw::Parcel(true);
+    static const bmw::Parcel* const no=new bmw::Parcel(false);
+    for(unsigned id=14;id<=15;++id) {
+        g_sysApp->setProperty(id,1,allowed ? *yes : *no);
+        g_sysApp->setProperty(id,2,allowed ? *yes : *no);
     }
-    return 9;
 }
+
+void showParkSetting();
 
 class XdrivePoll : public bmw::Runnable {
 public:
@@ -116,7 +120,7 @@ public:
         if(!g_sysApp)return;
         FILE* rc=fopen(rcPath,"r");
         if(!rc){
-            if(mono_s()-started<35){active=true;g_sysApp->post(this,500);return;}
+            if(mono_s()-started<40){active=true;g_sysApp->post(this,500);return;}
             g_sysApp->updateModel(kXdriveModeModel,bmw::TextID(9));
             return;
         }
@@ -127,27 +131,44 @@ public:
         unsigned function=0x100, qualifier=0x100;
         char action[24]="";
         char compatibility[32]="";
+        int ready=-1, stopped=0;
+        unsigned egs=0;
+        bool verified=false;
         {
             FILE* log=fopen(logPath,"r");
             char line[256];
             while(log&&fgets(line,sizeof(line),log)){
                 unsigned value;
+                if(sscanf(line,"XDRIVE EGS %x",&egs)==1)continue;
+                if(sscanf(line,"XDRIVE READY %d",&ready)==1)continue;
+                if(sscanf(line,"XDRIVE ENGINE_STOPPED %d",&stopped)==1)continue;
                 if(sscanf(line,"XDRIVE STATUS %31[^\r\n]",compatibility)==1)continue;
                 if(sscanf(line,"XDRIVE QUALIFIER %x",&value)==1)qualifier=value;
                 if(sscanf(line,"XDRIVE DSC_LMV_FUNCTION %x",&value)==1)function=value;
                 if(sscanf(line,"XDRIVE ACTION %23s",action)==1)continue;
             }
             if(log)fclose(log);
-            if(!strcmp(compatibility,"Verified"))mode=xdriveMode(status,function,qualifier,action);
+            verified=!strcmp(compatibility,"Verified");
+            if(logPath==kCheckLog)g_hybrid=egs==0x0F1F20;
+            if(g_hybrid && !strcmp(compatibility,"Verified (read-only)"))
+                mode=hybridMode(status,ready,function,qualifier);
+            else if(g_hybrid && ready<0)mode=24;
+            else if(verified && !g_hybrid)
+                mode=(!status && stopped==1) ? 26 : xdriveMode(status,function,qualifier,action);
             else if(!strcmp(compatibility,"Diagnostic only"))mode=13;
             else mode=17;
         }
+        g_sysApp->updateModel(8,bmw::TextID(g_hybrid ? 25 : 5));
+        showParkSetting();
+        showDriveControls(verified && !g_hybrid && (status==0 || !strcmp(action,"blocked")));
         g_sysApp->updateModel(kXdriveModeModel,bmw::TextID(mode));
     }
 };
 XdrivePoll g_xdrivePoll;
 bool xdriveStart(const char* tool,bool switching=false) {
     if(!g_sysApp||g_xdrivePoll.active)return true;
+    if(switching && !g_switchAllowed)return true;
+    showDriveControls(false);
     g_xdrivePoll.logPath=switching?kSwitchLog:kCheckLog;
     g_xdrivePoll.rcPath=switching?kSwitchRc:kCheckRc;
     if(unlink(g_xdrivePoll.rcPath)!=0&&access(g_xdrivePoll.rcPath,F_OK)==0){
@@ -170,7 +191,9 @@ void showParkSetting() {
     g_sysApp->updateModel(37, enabled);
     static const bmw::Parcel* const visible = new bmw::Parcel(true);
     static const bmw::Parcel* const hidden = new bmw::Parcel(false);
-    g_sysApp->setProperty(21, 3, enabled ? *visible : *hidden);
+    g_sysApp->setProperty(31,1,g_hybrid ? *hidden : *visible);
+    g_sysApp->updateModel(19,bmw::TextID(g_hybrid ? 27 : 7));
+    g_sysApp->setProperty(21, 3, (g_hybrid || enabled) ? *visible : *hidden);
 }
 
 bool parkSettingsFocus(void*, const bmw::Parcel& parcel) {
@@ -181,7 +204,7 @@ bool parkSettingsFocus(void*, const bmw::Parcel& parcel) {
 }
 
 bool toggleParkSetting(void*, const bmw::Parcel&) {
-    if (!g_xdrivePoll.active && !xdrive::saveParkCheck(!xdrive::parkCheckEnabled())) {
+    if (!g_hybrid && !g_xdrivePoll.active && !xdrive::saveParkCheck(!xdrive::parkCheckEnabled())) {
         puts("XDRIVE could not save Park check setting");
     }
     showParkSetting();
@@ -218,6 +241,8 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
 void destroy(bmw::IPluginApp* p) {
     bmw::PluginApp* app=reinterpret_cast<bmw::PluginApp*>(p);
     g_sysApp=0;
+    g_hybrid=false;
+    g_switchAllowed=false;
     app->stop();
     delete app;
     g_xdrivePoll.active=false;

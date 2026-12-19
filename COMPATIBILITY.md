@@ -29,7 +29,11 @@
 
 | BMW | Head unit / ГУ | DSC | LMV | EGS | Результат / Result |
 | --- | --- | --- | --- | --- | --- |
-| X5 F15 xDrive40e · 2016 | Штатная NBT, версия неизвестна / Original NBT, version unknown | `0F1BD0` | `0F1480` | `0F1F20` | **Только чтение / Read-only** · DSC `01`, LMV `E0`, 0 об/мин / 0 rpm, 0 km/h. Ответ DA27 совпал с P. Состояние READY неизвестно. / DA27 matched P. READY status unknown. [#8](https://github.com/SFGtoha/NBTxDrive/issues/8) |
+| X5 F15 xDrive40e · 2016 | Штатная NBT, версия неизвестна / Original NBT, version unknown | `0F1BD0` | `0F1480` | `0F1F20` | **Verified (read-only)** · EME_F18 `0F1DE0`. Проверено чтение READY в трёх состояниях. Переключение заблокировано. / READY readings confirmed in three states. Switching disabled. [#8](https://github.com/SFGtoha/NBTxDrive/issues/8) |
+
+В тестовой v0.1.10-beta.1 при открытии меню на 40e плагин читает READY из EME. Если после открытия состояние изменилось, выйдите из меню и откройте его снова. На машине из #8 при выключенном ДВС и нулевых оборотах EME различал зажигание без READY и активный READY. При работающем ДВС (1199 об/мин) READY также был активен. Если EME не отвечает, плагин показывает «READY недоступен». Само меню этой версии пока не проверено на 40e.
+
+In v0.1.10-beta.1, opening the 40e menu reads READY from the EME. Reopen the menu to refresh it. In #8, the EME distinguished ignition on without READY from READY at zero RPM. READY was also active with the petrol engine running at 1,199 RPM. A missing EME response shows “READY unavailable”. The new menu still needs an in-car test.
 
 ## Как читать таблицу
 

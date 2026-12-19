@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Diagnostic snapshot only. Do not infer drive readiness from RPM or LMV.
+// Read-only diagnostics. Do not infer drive readiness from RPM or LMV.
 static inline int hybridSnapshot(unsigned egs) {
     return egs == 0x0F1F20; // GKEG3HY, X5 xDrive40e report #8
 }
