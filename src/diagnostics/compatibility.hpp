@@ -13,6 +13,7 @@ struct Configuration {
 // Only add complete combinations verified on the vehicle.
 static const Configuration verified[] = {
     {0x0F1BD0, 0x0F1480, 0x0F14B0}, // X5 F15 2014, NBT_M15392A
+    {0x0F1620, 0x0F1480, 0x0F14B0}, // X3 F25 2013, HU_NBT SWFL 003.009.004
 };
 
 inline unsigned softwareId(const std::vector<uint8_t>& data, size_t offset = 0) {
