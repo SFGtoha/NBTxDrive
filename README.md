@@ -1,15 +1,15 @@
 # NBTxDrive
 
 > [!WARNING]
-> **Updating from v0.1.3-beta.** The previous release could allow switching outside Park. Update to v0.1.8. [Details](COMPATIBILITY.md#gsb231).
+> **Updating from v0.1.3-beta.** The previous release could allow switching outside Park. Update to v0.1.9. [Details](COMPATIBILITY.md#gsb231).
 
-**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.8/NBTxDrive-v0.1.8-windows.zip>)** · [Инструкция на русском](README.ru.md)
+**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.9/NBTxDrive-v0.1.9-windows.zip>)** · [Инструкция на русском](README.ru.md)
 
-**[Download for Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.8/NBTxDrive-v0.1.8-windows.zip>)** · [All releases](https://github.com/SFGtoha/NBTxDrive/releases) · [Compatibility](COMPATIBILITY.md) · [Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
+**[Download for Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.9/NBTxDrive-v0.1.9-windows.zip>)** · [All releases](https://github.com/SFGtoha/NBTxDrive/releases) · [Compatibility](COMPATIBILITY.md) · [Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
 
 Extract the ZIP and open **`NBTxDrive-Installer-GUI.exe`** on your Windows PC. The green **Code → Download ZIP** button downloads the source code. The installer is in the Windows ZIP linked above.
 
-NBTxDrive adds **Vehicle information → xDrive** to the original BMW NBT. Opening the menu checks the drive status. The plugin offers xDrive ON and OFF. The only tested vehicle so far is a 2014 BMW X5 F15. **NBT EVO is unsupported.**
+NBTxDrive adds **Vehicle information → xDrive** to the original BMW NBT. Opening the menu checks the drive status. The plugin offers xDrive ON and OFF. Switching has been tested on the 2014 X5 F15 and 2013 X3 F25. See the [matrix](COMPATIBILITY.md) for other vehicles. **NBT EVO is unsupported.**
 
 > This plugin changes drivetrain behavior. The developer observed a stability warning with xDrive OFF and, once, a test-mode warning with a brief change in vehicle behavior. The cause remains unknown. You can check compatibility without installing or switching modes.
 
@@ -37,7 +37,7 @@ The installer uses Russian on Windows with a Russian display language and Englis
 
 | Installer result | What to do |
 | --- | --- |
-| Verified | All three IDs match the F15. The plugin rechecks compatibility before switching. |
+| Verified | All three IDs match a supported combination. See the matrix for vehicle test results. The plugin rechecks compatibility before switching. |
 | Diagnostic only | Type `I CONFIRM` to install for diagnostics. Switching is blocked. |
 | Identification failed | An ID could not be read. Installation and switching are blocked. Check the connection and retry. |
 
@@ -62,7 +62,7 @@ In **Vehicle information → xDrive → Settings**, **Check selector in P** is e
 
 ## Troubleshooting and removal
 
-- **No EXE in the archive?** Download [the Windows ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.8/NBTxDrive-v0.1.8-windows.zip>) on your PC. The `.sha256` file is a [checksum](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.8/NBTxDrive-v0.1.8-windows.zip.sha256>).
+- **No EXE in the archive?** Download [the Windows ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.9/NBTxDrive-v0.1.9-windows.zip>) on your PC. The `.sha256` file is a [checksum](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.9/NBTxDrive-v0.1.9-windows.zip.sha256>).
 - **Connection failed?** Check the ENET connection, NBT address, SSH access and root password. Copy the exact error text for your report.
 - **Need logs?** Before rebooting, click **Save logs** and choose a file. The file includes available menu and switching logs plus a fresh read-only snapshot with raw DSC and LMV replies, engine RPM, vehicle speed, EGS selector data and DSC/LMV fault codes and status bytes. This works over SSH even before plugin installation. Enter the NBT software version manually in the compatibility report. `(missing)` means the file was unavailable. For installer errors, also copy the window output. Remove VIN, credentials and personal information before [submitting a report](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml).
 - **Remove the plugin?** Proceed only if the status is already **xDrive ON**. Click **Uninstall**, type `UNINSTALL`, then **Reboot HU**.
