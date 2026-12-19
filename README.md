@@ -1,17 +1,17 @@
 # NBTxDrive
 
 > [!WARNING]
-> **v0.1.3-beta · Use diagnostics only.** The test F15 could switch outside Park. Until selector detection is validated, use **Check compatibility** only, even with a `Verified` result. [Details](COMPATIBILITY.md#gsb231).
+> **Updating from v0.1.3-beta.** The previous release could allow switching outside Park. Update to v0.1.4. [Details](COMPATIBILITY.md#gsb231).
 
-**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.3-beta/NBTxDrive-v0.1.3-beta-windows.zip>)** · [Инструкция на русском](README.ru.md)
+**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.4/NBTxDrive-v0.1.4-windows.zip>)** · [Инструкция на русском](README.ru.md)
 
-**[Download for Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.3-beta/NBTxDrive-v0.1.3-beta-windows.zip>)** · [All releases](https://github.com/SFGtoha/NBTxDrive/releases) · [Compatibility](COMPATIBILITY.md) · [Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
+**[Download for Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.4/NBTxDrive-v0.1.4-windows.zip>)** · [All releases](https://github.com/SFGtoha/NBTxDrive/releases) · [Compatibility](COMPATIBILITY.md) · [Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
 
 Extract the ZIP and open **`NBTxDrive-Installer-GUI.exe`** on your Windows PC. The green **Code → Download ZIP** button downloads the source code. The installer is in the Windows ZIP linked above.
 
 NBTxDrive adds **Multimedia → xDrive** to the original BMW NBT. Opening the menu checks the drive status. The plugin offers xDrive ON and OFF. The only tested vehicle so far is a 2014 BMW X5 F15. **NBT EVO is unsupported.**
 
-> This beta changes drivetrain behavior. The developer observed a stability warning with xDrive OFF and, once, a test-mode warning with a brief change in vehicle behavior. The cause remains unknown. You can check compatibility without installing or switching modes.
+> This plugin changes drivetrain behavior. The developer observed a stability warning with xDrive OFF and, once, a test-mode warning with a brief change in vehicle behavior. The cause remains unknown. You can check compatibility without installing or switching modes.
 
 ![NBTxDrive in the Multimedia menu on a BMW X5 F15](images/f15-idrive-xdrive.png)
 
@@ -33,7 +33,7 @@ The installer uses Russian on Windows with a Russian display language and Englis
 
 | Installer result | What to do |
 | --- | --- |
-| Verified | All three IDs match the F15. Park detection remains unreliable. |
+| Verified | All three IDs match the F15. The plugin rechecks compatibility before switching. |
 | Diagnostic only | Type `I CONFIRM` to install for diagnostics. Switching is blocked. |
 | Identification failed | An ID could not be read. Installation and switching are blocked. Check the connection and retry. |
 
@@ -43,7 +43,11 @@ Click **Request compatibility** after the check to open a GitHub draft with the 
 
 1. Click **Install / Update**. The installer checks the IDs again. Wait for `Installation verified. Restart iDrive.`
 2. Click **Reboot HU** and confirm. SSH disconnects while iDrive restarts.
-3. Open **Multimedia → xDrive**. Wait for the first line to show the current status. Avoid both mode buttons in this version. Reopen the menu to refresh the status.
+3. Open **Multimedia → xDrive**. Wait for the first line to show the current status. Reopen the menu to refresh the status.
+
+## Park check
+
+In **Multimedia → xDrive → Settings**, **Check selector in P** is enabled by default and persists across reboots. When enabled, the worker reads the selector display once using EGS `0xDA27`. A missing response or a response that differs from the recorded Park payload blocks switching. Turning the checkbox off skips this check and hides the Park hint. The engine must be running and vehicle speed must be zero with either setting.
 
 ## Verify files and update
 
@@ -54,7 +58,7 @@ Click **Request compatibility** after the check to open a GitHub draft with the 
 
 ## Troubleshooting and removal
 
-- **No EXE in the archive?** Download [the Windows ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.3-beta/NBTxDrive-v0.1.3-beta-windows.zip>) on your PC. The `.sha256` file is a [checksum](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.3-beta/NBTxDrive-v0.1.3-beta-windows.zip.sha256>).
+- **No EXE in the archive?** Download [the Windows ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.4/NBTxDrive-v0.1.4-windows.zip>) on your PC. The `.sha256` file is a [checksum](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.1.4/NBTxDrive-v0.1.4-windows.zip.sha256>).
 - **Connection failed?** Check the ENET connection, NBT address, SSH access and root password. Copy the exact error text for your report.
 - **Need logs?** Before rebooting, click **Save logs** and choose a file. It includes the menu check and up to two recent switching logs. `(missing)` means the file was unavailable. For installer errors, also copy the window output. Remove VIN, credentials and personal information before [submitting a report](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml).
 - **Remove the plugin?** Proceed only if the status is already **xDrive ON**. Click **Uninstall**, type `UNINSTALL`, then **Reboot HU**.

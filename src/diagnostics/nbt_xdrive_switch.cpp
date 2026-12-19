@@ -1,4 +1,6 @@
 #include "compatibility.hpp"
+#include "gsb231_park.h"
+#include "park_setting.hpp"
 #include "most/client.hpp"
 #include <stdio.h>
 #include <string.h>
@@ -108,20 +110,27 @@ int changeMode(bool enable) {
     clock_gettime(CLOCK_MONOTONIC, &begin);
     const std::vector<uint8_t> function = exchange(most, target, 0x29, read, 0xDBE1);
     const std::vector<uint8_t> status = exchange(most, target, 0x19, read, 0x4002);
-    const std::vector<uint8_t> gear = exchange(most, target, 0x18, read, 0xDA2E);
     const std::vector<uint8_t> rpm = exchange(most, target, 0x12, 1, 0x0C);
     const std::vector<uint8_t> speed = exchange(most, target, 0x12, 1, 0x0D);
+    const bool checkPark = parkCheckEnabled();
+    bool park = false;
+    if (checkPark) {
+        const std::vector<uint8_t> display = exchange(most, target, 0x18, read, 0xDA27);
+        park = softwareId(egs, 3) == 0x0F14B0 && !display.empty() &&
+               gsb231Park(&display[0], display.size());
+    }
+    printf("XDRIVE PARK_CHECK %s\n", checkPark ? "enabled" : "disabled");
     clock_gettime(CLOCK_MONOTONIC, &now);
     printf("PROBE before: DSC=%02X LMV=%02X Park=%d RPM=%d speed=%d\n",
            function.size() == 4 ? function[3] : 0xFF, status.size() >= 6 ? status[5] : 0xFF,
-           gear.size() == 5 && gear[0] == 0x62 && gear[3] == 0 && gear[4] == 1,
+           park,
            rpm.size() == 4 ? ((rpm[2] << 8) | rpm[3]) / 4 : -1,
            speed.size() == 3 ? speed[2] : -1);
     const bool known = function.size() == 4 && function[0] == 0x62 &&
                        status.size() >= 6 && status[0] == 0x62;
     const bool awd = known && function[3] == 1 && status[5] == 0x20;
     if ((!enable && !awd) ||
-        gear.size() != 5 || gear[0] != 0x62 || gear[3] != 0 || gear[4] != 1 ||
+        (checkPark && !park) ||
         rpm.size() != 4 || rpm[0] != 0x41 || !(rpm[2] | rpm[3]) ||
         speed.size() != 3 || speed[0] != 0x41 || speed[2] != 0 ||
         now.tv_sec - begin.tv_sec > 2) {

@@ -45,7 +45,7 @@ with ZipFile(archive, "w", ZIP_DEFLATED) as output:
             current = re.search(r"/releases/download/([^/]+)/", guide)
             if not current:
                 raise SystemExit(f"Missing download URL in {name}")
-            guide = guide.replace(current.group(1), version)
+            guide = guide.replace("/releases/download/" + current.group(1) + "/", "/releases/download/" + version + "/")
             output.writestr(name, guide)
         else:
             output.write(path, name)

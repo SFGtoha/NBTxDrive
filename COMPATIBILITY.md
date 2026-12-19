@@ -12,9 +12,9 @@
 | --- | --- | --- | --- | --- | --- |
 | X5 F15 · 2014 | NBT_M15392A | `0F1BD0` | `0F1480` | `0F14B0` | Developer vehicle / Автомобиль разработчика |
 
-> **F15 · GSB231** — Проверка P в v0.1.3-beta ненадёжна. Не используйте переключение до проверки положения селектора. Доступна диагностика.
+> **F15 · GSB231** — Проверка P в v0.1.3-beta ненадёжна. Обновитесь до v0.1.4.
 >
-> **F15 · GSB231** — The Park check in v0.1.3-beta is unreliable. Use diagnostics only until selector detection is validated.
+> **F15 · GSB231** — The Park check in v0.1.3-beta is unreliable. Update to v0.1.4.
 
 ## Как читать таблицу
 
@@ -60,9 +60,9 @@ The reference includes IDs from other generations for identification only. No ad
 
 ### GSB231
 
-**GSB231 · 0F14B0.** В v0.1.3-beta ответ `00 01` для `DA2E` проходит проверку P. В `TAB_ISTGANG` значение `01` означает первую передачу. Параметр EGS `4002` описывает кнопку P. Для проверки нужны показания `DA27` и `4001` в разных положениях селектора без команд переключения xDrive.
+В v0.1.3-beta `DA2E` возвращал `00 01` в P, N и D. В v0.1.4 на F15 с EGS `0F14B0` проверка по `DA27` подтверждала P и блокировала R, N и D. Она включена по умолчанию и отключается в настройках. `DA27` показывает индикацию селектора. Механическое зацепление блокировки отдельно не проверялось.
 
-**GSB231 · 0F14B0.** Version 0.1.3-beta accepts `00 01` for `DA2E` as Park. In `TAB_ISTGANG`, `01` means first gear. EGS `4002` describes the P button. Validate `DA27` and `4001` against actual selector positions using read-only diagnostics.
+On the F15, `DA2E` returned `00 01` in P, N and D. With the new check enabled, `DA27` admitted P and blocked R, N and D during validation on EGS `0F14B0`. The Park check is enabled by default and configurable in Settings. `DA27` reports the selector display. Mechanical lock engagement was not verified separately.
 
 ### DSC
 

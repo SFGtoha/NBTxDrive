@@ -1,4 +1,5 @@
 #include "nbt_image_abi.hpp"
+#include "../diagnostics/park_setting.hpp"
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
@@ -163,10 +164,37 @@ bool xdriveStart(const char* tool,bool switching=false) {
     g_sysApp->post(&g_xdrivePoll,500);
     return true;
 }
+void showParkSetting() {
+    if (!g_sysApp) return;
+    const bool enabled = xdrive::parkCheckEnabled();
+    g_sysApp->updateModel(37, enabled);
+    static const bmw::Parcel* const visible = new bmw::Parcel(true);
+    static const bmw::Parcel* const hidden = new bmw::Parcel(false);
+    g_sysApp->setProperty(21, 3, enabled ? *visible : *hidden);
+}
+
+bool parkSettingsFocus(void*, const bmw::Parcel& parcel) {
+    bool focused = false;
+    parcel.readBool(focused);
+    if (focused) showParkSetting();
+    return true;
+}
+
+bool toggleParkSetting(void*, const bmw::Parcel&) {
+    if (!g_xdrivePoll.active && !xdrive::saveParkCheck(!xdrive::parkCheckEnabled())) {
+        puts("XDRIVE could not save Park check setting");
+    }
+    showParkSetting();
+    return true;
+}
+
 bool xdriveFocus(void*,const bmw::Parcel& parcel) {
     bool focused=false;
     parcel.readBool(focused);
-    if(focused)xdriveStart("nbt_xdrive_check");
+    if (focused) {
+        showParkSetting();
+        xdriveStart("nbt_xdrive_check");
+    }
     return true;
 }
 bool xdrive2wd(void*,const bmw::Parcel&) { return xdriveStart("nbt_xdrive_switch disable",true); }
@@ -181,6 +209,10 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     app->addHandler(17,two);
     app->addHandler(18,four);
     app->addHandler(10,1,focus);
+    bmw::ActionDelegate settings={&g_xdrivePoll,&parkSettingsFocus};
+    bmw::ActionDelegate toggle={&g_xdrivePoll,&toggleParkSetting};
+    app->addHandler(25,1,settings);
+    app->addHandler(36,toggle);
     return reinterpret_cast<bmw::IPluginApp*>(app);
 }
 void destroy(bmw::IPluginApp* p) {

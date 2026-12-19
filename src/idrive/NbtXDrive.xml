@@ -6,8 +6,16 @@
       <hmiAction id="2" target="10"/>
       <raAction id="17"/>
       <raAction id="18"/>
+      <raAction id="36"/>
+      <hmiAction id="24" target="25"/>
     </actions>
     <models>
+      <raBoolModel id="37"/>
+      <textIdModel id="26" textId="18" preinst="false"/>
+      <textIdModel id="27" textId="19" preinst="false"/>
+      <textIdModel id="28" textId="20" preinst="false"/>
+      <textIdModel id="29" textId="21" preinst="false"/>
+      <textIdModel id="30" textId="22" preinst="false"/>
       <textIdModel id="22" textId="16" preinst="false"/>
       <textIdModel id="3" textId="1" preinst="false"/>
       <textIdModel id="4" textId="8" preinst="false"/>
@@ -24,7 +32,16 @@
           <button id="14" action="17" model="6" text="xDrive OFF"/>
           <label id="16" model="8" text="Engine running, speed 0"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <label id="21" model="19" text="Selector in P"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
-          <label id="23" model="22" text="© SFGtoha - NBTxDrive v0.1.3-beta"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <button id="23" action="24" model="26" text="Settings"/>
+        </components>
+      </hmiState>
+      <hmiState id="25" textModel="26" text="Settings">
+        <components>
+          <checkbox id="31" action="36" model="37" textModel="27" text="Check selector in P"/>
+          <label id="32" model="28" text="About"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="33" model="22" text="NBTxDrive v0.1.4"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="34" model="29" text="© 2026 SFGtoha"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="35" model="30" text="github.com/SFGtoha/NBTxDrive"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
         </components>
       </hmiState>
     </hmiStates>
