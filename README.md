@@ -41,7 +41,7 @@ The installer uses Russian on Windows with a Russian display language and Englis
 | Diagnostic only | Type `I CONFIRM` to install for diagnostics. Switching is blocked. |
 | Identification failed | An ID could not be read. Installation and switching are blocked. Check the connection and retry. |
 
-Click **Request compatibility** after the check to open a GitHub draft with the installer version and three IDs. Missing IDs appear as `Unknown`. Edit the title, add your vehicle and year, review the result and submit the form yourself.
+After the check, click **Save logs** while parked in P with the engine idling. Then click **Request compatibility** to open a GitHub draft with the installer version and three IDs. Missing IDs appear as `Unknown`. Edit the title, add your vehicle and year, and attach the required `.log` file manually. Remove VIN, serial numbers, credentials and personal information before uploading.
 
 ## Install and open the menu
 

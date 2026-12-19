@@ -11,12 +11,12 @@ body:
 
         Только для обычной BMW NBT. Нажмите **Проверить совместимость** и скопируйте три ID.
         Установка не требуется. Не переключайте привод для отчёта.
-        Для отсутствующего ID укажите `Unknown`. Удалите VIN, пароли и личные данные.
+        Для отсутствующего ID укажите `Unknown`. Перед загрузкой удалите из файла VIN, серийные номера, пароли и личные данные.
 
         This project supports the original BMW NBT head unit only.
         Use **Check compatibility** in the Windows installer and copy the DSC, LMV and EGS IDs.
         No installation is required. Do not switch modes for this report. Use "Unknown" for an unreadable ID.
-        Remove VIN, SSH credentials and other private data from logs before attaching them.
+        Remove VIN, serial numbers, SSH credentials and other private data from logs before attaching them.
   - type: input
     id: vehicle
     attributes:
@@ -40,21 +40,18 @@ body:
     id: dsc
     attributes:
       label: DSC software ID
-      placeholder: 0F1BD0
     validations:
       required: true
   - type: input
     id: lmv
     attributes:
       label: LMV software ID
-      placeholder: 0F1480
     validations:
       required: true
   - type: input
     id: egs
     attributes:
       label: EGS software ID
-      placeholder: 0F14B0
     validations:
       required: true
   - type: dropdown
@@ -73,11 +70,19 @@ body:
     attributes:
       label: What happened / Что произошло
       description: Укажите действия, ошибки и статус после возврата в ON, если проверяли. / Include steps, errors and status after restoring ON if tested.
-  - type: textarea
+  - type: upload
     id: logs
     attributes:
-      label: Diagnostic logs / Журналы
-      description: Приложите файл Save logs и текст ошибки из окна. / Attach the reviewed Save logs file and any error text from the window.
+      label: NBTxDrive.log / Диагностический лог
+      description: |
+        На стоянке в P с работающим двигателем нажмите **Сохранить логи** в установщике. Прикрепите полученный файл `.log`. Текст из окна и скриншоты не заменяют файл.
+
+        With the car parked in P and the engine idling, click **Save logs** in the installer. Attach the exported `.log` file. Console text and screenshots cannot replace the file.
+
+        [Не удаётся сохранить лог? Сообщите об ошибке / Export failed? Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
+    validations:
+      required: true
+      accept: ".log"
   - type: checkboxes
     id: privacy
     attributes:

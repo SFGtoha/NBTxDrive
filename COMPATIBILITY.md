@@ -32,7 +32,7 @@
 - **Переключение.** С версии v0.1.3-beta плагин повторно проверяет все три ID перед каждым переключением. При несовпадении хотя бы одного ID доступна только диагностика. Если блок не ответил, переключение блокируется.
 - **Результат тестов на X5 F15 2014 года.** На стоянке и закрытой площадке проверили оба режима. В OFF машина вела себя как заднеприводная. После возврата в ON журнал показал DSC `01` и LMV `20`. Предупреждения описаны в [инструкции](README.ru.md).
 
-Для новой комбинации достаточно прислать результат проверки. Укажите модель, год, версию NBT и три ID. Если блок не ответил, напишите `Unknown`. Не переключайте привод для отчёта.
+К отчёту обязательно приложите файл `.log` из установщика. Нажмите **Сохранить логи** на стоянке в P с работающим двигателем. Укажите модель, год, версию NBT и три ID. Если блок не ответил, напишите `Unknown`. Не переключайте привод для отчёта.
 
 ## How to read the table
 
@@ -42,7 +42,7 @@ Compare all three software IDs from **Check compatibility**. Cars of the same ye
 - **Switching.** Starting with v0.1.3-beta the plugin checks all three IDs before each switch. A mismatch allows diagnostics only. A missing ID blocks switching.
 - **Test results.** Stationary and closed-course tests on the 2014 X5 F15 showed rear-drive behavior in OFF. Returning to ON restored DSC `01` and LMV `20` in the log. See the [guide](README.md) for observed warnings.
 
-Check-only reports are welcome. Include the vehicle, year, NBT version and three IDs. Use `Unknown` for missing IDs. Please do not switch modes for a report.
+A `.log` attachment is required. Click **Save logs** while parked in P with the engine idling. Include the vehicle, year, NBT version and three IDs. Use `Unknown` for missing IDs. Please do not switch modes for a report.
 
 ## EDIABAS · Диагностические данные / Diagnostic reference
 
