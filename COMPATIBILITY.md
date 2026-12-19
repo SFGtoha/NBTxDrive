@@ -25,6 +25,12 @@
 >
 > **F15 · GSB231** — The Park check in v0.1.3-beta is unreliable. Update to v0.1.4.
 
+## Только диагностика / Diagnostics only
+
+| BMW | Head unit / ГУ | DSC | LMV | EGS | Результат / Result |
+| --- | --- | --- | --- | --- | --- |
+| X5 F15 xDrive40e · 2016 | Штатная NBT, версия неизвестна / Original NBT, version unknown | `0F1BD0` | `0F1480` | `0F1F20` | **Только чтение / Read-only** · DSC `01`, LMV `E0`, 0 об/мин / 0 rpm, 0 km/h. Ответ DA27 совпал с P. Состояние READY неизвестно. / DA27 matched P. READY status unknown. [#8](https://github.com/SFGtoha/NBTxDrive/issues/8) |
+
 ## Как читать таблицу
 
 Сравните все три строки **Check compatibility**. Кузова и года выпуска для проверки недостаточно. В таблице приведены идентификаторы ПО блоков. Также их можно посмотреть в разделе идентификации DSC, LMV и EGS в ISTA или EDIABAS.
