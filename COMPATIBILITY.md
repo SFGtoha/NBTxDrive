@@ -12,7 +12,7 @@
 | --- | --- | --- | --- | --- | --- |
 | X5 F15 · 2014 | NBT_M15392A | `0F1BD0` | `0F1480` | `0F14B0` | Developer vehicle / Автомобиль разработчика |
 | X5 F15 30d xDrive · 2016 | NBT_L15325B | `0F1BD0` | `0F1480` | `0F14B8` | **Verified** · Подтверждено чтение в P на месте. ON/OFF не проверяли. / Stationary P reading confirmed. ON/OFF untested. [#5](https://github.com/SFGtoha/NBTxDrive/issues/5#issuecomment-7870641218) |
-| X3 F25 xDrive · 2013 | Original NBT · HU_NBT SWFL `003.009.004` | `0F1620` | `0F1480` | `0F14B0` | ON и OFF успешно проверены на месте, в P, при работающем двигателе / ON and OFF passed while stationary in P with the engine running. [#4](https://github.com/SFGtoha/NBTxDrive/issues/4) |
+| X3 F25 xDrive · 2013 | Original NBT · HU_NBT SWFL `003.009.004` | `0F1620` | `0F1480` | `0F14B0` | ON и OFF проверены на месте в P с работающим двигателем. Владелец также подтвердил успешные ходовые испытания на площадке по электронной почте. / ON and OFF passed while stationary in P with the engine running. The owner also confirmed successful driving tests on a test lot by email. [#4](https://github.com/SFGtoha/NBTxDrive/issues/4) |
 
 > **F15 · GSB231** — Проверка P в v0.1.3-beta ненадёжна. Обновитесь до v0.1.4.
 >
@@ -22,12 +22,12 @@
 
 | BMW | Head unit / ГУ | DSC | LMV | EGS | Результат / Result |
 | --- | --- | --- | --- | --- | --- |
-| 428i xDrive · 2014 | `NBT_H14174A` | `0F1860` | `0F1480` | `0F14B0` | Только чтение / Read-only. DSC `00`, LMV `60`. [#2](https://github.com/SFGtoha/NBTxDrive/issues/2) |
+| 428i xDrive · 2014 | `NBT_H14174A` | `0F1860` | `0F1480` | `0F14B0` | Только чтение / Read-only. DSC / LMV `00 / 60` (0 rpm) → `01 / 20` (819 rpm, P, 0 km/h). [#2](https://github.com/SFGtoha/NBTxDrive/issues/2#issuecomment-7870645609) |
 | 3 Series GT F34 xDrive · 2015 · N26 | Original NBT, version unknown / Штатная NBT, версия неизвестна | `0F1860` | `0F1480` | `0F14B0` | Только чтение / Read-only. DSC `00`, LMV `60` при заглушённом двигателе / engine off. [#3](https://github.com/SFGtoha/NBTxDrive/issues/3) |
 
-Кузов уточняется. Ожидается повторный замер после обычного запуска двигателя в P. Переключение для этой комбинации остаётся заблокировано.
+428i (#2) — кузов уточняется. Чтение в P с работающим двигателем подтверждено. Переключение для этой комбинации остаётся заблокировано.
 
-Chassis code pending. A repeat check after normal startup with the engine running in P is pending. Switching remains blocked for this combination.
+428i (#2) — chassis code pending. Reading confirmed in P with the engine running. Switching remains blocked for this combination.
 
 ## Как читать таблицу
 
