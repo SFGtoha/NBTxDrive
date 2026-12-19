@@ -6,9 +6,9 @@
 
 **Обычная BMW NBT · Original BMW NBT only**
 
-**Verified** означает совпадение всех трёх ID с одной из разрешённых комбинаций. В последнем столбце указано, что именно проверили на каждом автомобиле. Для 428i, F34 и F15 2016 года подтверждения переключений пока нет.
+**Verified** означает совпадение всех трёх ID с одной из разрешённых комбинаций. В последнем столбце указано, что именно проверили на каждом автомобиле. Для F10, 428i, F34 и F15 2016 года подтверждения переключений пока нет.
 
-**Verified** means that all three IDs match a supported software combination. The last column lists the tests completed on each car. Switching is still unconfirmed on the 428i, F34 and 2016 F15.
+**Verified** means that all three IDs match a supported software combination. The last column lists the tests completed on each car. Switching is still unconfirmed on the F10, 428i, F34 and 2016 F15.
 
 [DSC](#dsc) · [LMV](#lmv) · [EGS](#egs) · [Проверка P / Park detection](#gsb231)
 
@@ -17,6 +17,7 @@
 | X5 F15 · 2014 | NBT_M15392A | `0F1BD0` | `0F1480` | `0F14B0` | Developer vehicle / Автомобиль разработчика |
 | X5 F15 30d xDrive · 2016 | NBT_L15325B | `0F1BD0` | `0F1480` | `0F14B8` | **Verified** · Подтверждено чтение в P на месте. ON/OFF не проверяли. / Stationary P reading confirmed. ON/OFF untested. [#5](https://github.com/SFGtoha/NBTxDrive/issues/5#issuecomment-7870641218) |
 | X3 F25 xDrive · 2013 | Original NBT · HU_NBT SWFL `003.009.004` | `0F1620` | `0F1480` | `0F14B0` | ON и OFF проверены на месте в P с работающим двигателем. Владелец также подтвердил успешные ходовые испытания на площадке по электронной почте. / ON and OFF passed while stationary in P with the engine running. The owner also confirmed successful driving tests on a test lot by email. [#4](https://github.com/SFGtoha/NBTxDrive/issues/4) |
+| 5 Series F10 · 2013 | Штатная NBT, версия неизвестна / Original NBT, version unknown | `0F1BD0` | `0F1480` | `0F14B0` | Владелец подтвердил работоспособность. ID указаны со слов владельца, диагностический лог не предоставлен. / Owner confirmed it works. IDs are owner-reported. No diagnostic log was provided. [#7](https://github.com/SFGtoha/NBTxDrive/issues/7#issuecomment-7871070252) |
 | 428i xDrive · 2014 | `NBT_H14174A` | `0F1860` | `0F1480` | `0F14B0` | **Verified** · DSC / LMV `00 / 60` (0 rpm) → `01 / 20` (819 rpm, P, 0 km/h). Кузов уточняется / Chassis code pending. [#2](https://github.com/SFGtoha/NBTxDrive/issues/2#issuecomment-7870645609) |
 | 3 Series GT F34 xDrive · 2015 · N26 | Original NBT, version unknown / Штатная NBT, версия неизвестна | `0F1860` | `0F1480` | `0F14B0` | **Verified** · Те же ID, что в #2. На F34 получены только `00 / 60` при 0 об/мин. / Same IDs as #2. Only `00 / 60` at 0 rpm recorded on this F34. [#3](https://github.com/SFGtoha/NBTxDrive/issues/3) |
 
