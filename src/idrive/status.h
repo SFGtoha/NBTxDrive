@@ -5,7 +5,9 @@
 static inline unsigned hybridMode(int status, int ready, unsigned function, unsigned qualifier) {
     if (status || (ready != 0 && ready != 1)) return 24;
     if (!ready) return 23;
-    return function == 1 && qualifier == 0x20 ? 15 : 9;
+    if (function == 1 && qualifier == 0x20) return 15;
+    if (function == 0 && (qualifier == 0x28 || qualifier == 0x70 || qualifier == 0xE8)) return 14;
+    return 9;
 }
 
 static inline unsigned xdriveMode(int status,unsigned function,unsigned qualifier,const char* action) {

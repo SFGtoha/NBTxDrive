@@ -33,7 +33,7 @@ body:
     id: installer_version
     attributes:
       label: NBTxDrive installer release / Версия установщика
-      placeholder: v0.1.9
+      placeholder: v0.2.0
     validations:
       required: true
   - type: input
@@ -75,9 +75,9 @@ body:
     attributes:
       label: NBTxDrive.log / Диагностический лог
       description: |
-        На стоянке в P с работающим двигателем нажмите **Сохранить логи** в установщике. Прикрепите полученный файл `.log`. Текст из окна и скриншоты не заменяют файл.
+        На 40e укажите, горит ли READY и работает ли ДВС. На остальных автомобилях оставьте двигатель на холостом ходу. На стоянке в P нажмите **Сохранить логи** в установщике. Прикрепите полученный файл `.log`. Текст из окна и скриншоты не заменяют файл.
 
-        With the car parked in P and the engine idling, click **Save logs** in the installer. Attach the exported `.log` file. Console text and screenshots cannot replace the file.
+        On the 40e, report whether READY is displayed and whether the petrol engine is running. On other cars, leave the engine idling. With the car parked in P, click **Save logs** in the installer. Attach the exported `.log` file. Console text and screenshots cannot replace the file.
 
         [Не удаётся сохранить лог? Сообщите об ошибке / Export failed? Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
     validations:

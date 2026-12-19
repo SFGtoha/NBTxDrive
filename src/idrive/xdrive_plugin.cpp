@@ -131,7 +131,7 @@ public:
         unsigned function=0x100, qualifier=0x100;
         char action[24]="";
         char compatibility[32]="";
-        int ready=-1, stopped=0;
+        int ready=-1, stopped=-1;
         unsigned egs=0;
         bool verified=false;
         {
@@ -150,8 +150,13 @@ public:
             if(log)fclose(log);
             verified=!strcmp(compatibility,"Verified");
             if(logPath==kCheckLog)g_hybrid=egs==0x0F1F20;
-            if(g_hybrid && !strcmp(compatibility,"Verified (read-only)"))
-                mode=hybridMode(status,ready,function,qualifier);
+            if(g_hybrid && verified) {
+                if(ready<0)mode=24;
+                else if(!ready)mode=23;
+                else if(!strcmp(action,"blocked"))mode=12;
+                else if(logPath==kSwitchLog && strcmp(action,"accepted"))mode=9;
+                else mode=hybridMode(status,ready,function,qualifier);
+            }
             else if(g_hybrid && ready<0)mode=24;
             else if(verified && !g_hybrid)
                 mode=(!status && stopped==1) ? 26 : xdriveMode(status,function,qualifier,action);
@@ -160,7 +165,8 @@ public:
         }
         g_sysApp->updateModel(8,bmw::TextID(g_hybrid ? 25 : 5));
         showParkSetting();
-        showDriveControls(verified && !g_hybrid && (status==0 || !strcmp(action,"blocked")));
+        const bool hybridAllowed=ready==1 && (mode==14 || mode==15);
+        showDriveControls(verified && (g_hybrid ? hybridAllowed : (status==0 || !strcmp(action,"blocked"))));
         g_sysApp->updateModel(kXdriveModeModel,bmw::TextID(mode));
     }
 };
@@ -188,7 +194,7 @@ bool xdriveStart(const char* tool,bool switching=false) {
 void showParkSetting() {
     if (!g_sysApp) return;
     const bool enabled = xdrive::parkCheckEnabled();
-    g_sysApp->updateModel(37, enabled);
+    g_sysApp->updateModel(37, g_hybrid || enabled);
     static const bmw::Parcel* const visible = new bmw::Parcel(true);
     static const bmw::Parcel* const hidden = new bmw::Parcel(false);
     g_sysApp->setProperty(31,1,g_hybrid ? *hidden : *visible);

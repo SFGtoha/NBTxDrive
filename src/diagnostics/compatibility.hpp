@@ -8,7 +8,7 @@
 namespace xdrive {
 struct Configuration {
     unsigned dsc, lmv, egs;
-    unsigned readOnlyEme; // Nonzero profiles verify diagnostics only.
+    unsigned requiredEme; // Zero on conventional drivetrains.
 };
 
 // Only add complete combinations verified on the vehicle.
@@ -34,8 +34,8 @@ inline const char* compatibility(unsigned dsc, unsigned lmv, unsigned egs, unsig
     for (size_t i = 0; i < sizeof(verified) / sizeof(verified[0]); ++i) {
         const Configuration& row = verified[i];
         if (row.dsc != dsc || row.lmv != lmv || row.egs != egs) continue;
-        if (row.readOnlyEme)
-            return eme == row.readOnlyEme ? "Verified (read-only)" : "Diagnostic only";
+        if (row.requiredEme && !eme) return "Identification failed";
+        if (row.requiredEme != eme) return "Diagnostic only";
         return "Verified";
     }
     return "Diagnostic only";

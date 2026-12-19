@@ -4,8 +4,8 @@
 int main(void) {
     const unsigned profiles[] = {0x0F17A0,0x0F1D60,0x0F1DE0,0x0F1DF0,0x0F2480};
     uint8_t frame[29] = {0x62,0xDE,0,0,0,0,0,1,0,1};
-    assert(hybridSnapshot(0x0F1F20));
-    assert(!hybridSnapshot(0) && !hybridSnapshot(0x0F14B0) && !hybridSnapshot(0x0F14B8));
+    assert(hybridEgs(0x0F1F20));
+    assert(!hybridEgs(0) && !hybridEgs(0x0F14B0) && !hybridEgs(0x0F14B8));
     for (size_t n=0; n<sizeof(profiles)/sizeof(profiles[0]); ++n) {
         const unsigned id = profiles[n];
         assert(emeReady(id,NULL,28)==-1);

@@ -161,7 +161,7 @@ int check(bool snapshot) {
         if (ids[i]) printf("XDRIVE %s %06X\n", names[i], ids[i]);
         else printf("XDRIVE %s unavailable\n", names[i]);
     }
-    const bool hybrid = hybridSnapshot(ids[2]);
+    const bool hybrid = hybridEgs(ids[2]);
     const unsigned eme = hybrid ? readHybrid(most, target, snapshot) : 0;
     const char* profile = compatibility(ids[0], ids[1], ids[2], eme);
     printf("XDRIVE STATUS %s\n", profile);
@@ -189,8 +189,9 @@ int check(bool snapshot) {
     }
     if (!hybrid && !strcmp(profile, "Verified")) {
         const std::vector<uint8_t> rpm = readValue(most, target, 0x12, 0x01, 0x0C);
-        if (rpm.size() == 4 && rpm[0] == 0x41 && rpm[1] == 0x0C && !rpm[2] && !rpm[3])
-            puts("XDRIVE ENGINE_STOPPED 1");
+        if (rpm.size() == 4 && rpm[0] == 0x41 && rpm[1] == 0x0C &&
+            !(rpm[2] == 0xFF && rpm[3] == 0xFF))
+            printf("XDRIVE ENGINE_STOPPED %d\n", !(rpm[2] | rpm[3]));
     }
     const std::vector<uint8_t> function = readDid(most, target, 0x29, 0xDBE1);
     if (function.size() == 1) printf("XDRIVE DSC_LMV_FUNCTION %02X\n", function[0]);

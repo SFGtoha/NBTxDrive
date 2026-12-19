@@ -97,9 +97,6 @@ result=0
 grep -E '^XDRIVE (DSC|LMV|EGS|EME) [[:xdigit:]]{6}$' "$tmp/check.txt" || true
 if test "$result" = 0 && grep -qx 'XDRIVE STATUS Verified' "$tmp/check.txt"; then
     echo 'XDRIVE STATUS Verified'
-elif test "$result" = 0 && grep -qx 'XDRIVE STATUS Verified (read-only)' "$tmp/check.txt"; then
-    echo 'XDRIVE STATUS Verified (read-only)'
-    echo 'Switching is blocked. Installation is for diagnostics only.'
 elif test "$result" = 0 && grep -qx 'XDRIVE STATUS Diagnostic only' "$tmp/check.txt"; then
     echo 'XDRIVE STATUS Diagnostic only'
     echo 'Switching is blocked. Installation is for diagnostics only.'

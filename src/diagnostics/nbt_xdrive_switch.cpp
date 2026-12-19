@@ -1,5 +1,7 @@
 #include "compatibility.hpp"
 #include "egs_park.h"
+#include "eme_snapshot.h"
+#include "switch_conditions.hpp"
 #include "park_setting.hpp"
 #include "most/client.hpp"
 #include <stdio.h>
@@ -101,38 +103,49 @@ int changeMode(bool enable) {
     const std::vector<uint8_t> lmv = exchange(most, target, 0x19, read, 0xF150);
     const std::vector<uint8_t> egs = exchange(most, target, 0x18, read, 0xF150);
     const unsigned lmvId = softwareId(lmv, 3);
-    const char* resultStatus = compatibility(softwareId(dsc, 3), lmvId, softwareId(egs, 3));
+    const unsigned egsId = softwareId(egs, 3);
+    const bool hybrid = hybridEgs(egsId);
+    unsigned emeId = 0;
+    if (hybrid) {
+        const std::vector<uint8_t> identity = exchange(most, target, 0x3A, read, 0xF150);
+        if (identity.size() >= 6 && identity[0] == 0x62 && identity[1] == 0xF1 && identity[2] == 0x50)
+            emeId = softwareId(identity, 3);
+        printf("XDRIVE EME %06X\n", emeId);
+    }
+    const char* resultStatus = compatibility(softwareId(dsc, 3), lmvId, egsId, emeId);
     printf("XDRIVE STATUS %s\n", resultStatus);
     if (strcmp(resultStatus, "Verified") != 0) {
         puts("XDRIVE ACTION unsupported"); fflush(stdout); _exit(2);
     }
     struct timespec begin, now;
-    clock_gettime(CLOCK_MONOTONIC, &begin);
+    const bool started = clock_gettime(CLOCK_MONOTONIC, &begin) == 0;
     const std::vector<uint8_t> function = exchange(most, target, 0x29, read, 0xDBE1);
     const std::vector<uint8_t> status = exchange(most, target, 0x19, read, 0x4002);
-    const std::vector<uint8_t> rpm = exchange(most, target, 0x12, 1, 0x0C);
+    const std::vector<uint8_t> rpm = hybrid ? std::vector<uint8_t>() : exchange(most, target, 0x12, 1, 0x0C);
+    int ready = -1;
+    if (hybrid) {
+        const std::vector<uint8_t> state = exchange(most, target, 0x3A, read, 0xDE00);
+        ready = emeReady(emeId, state.empty() ? NULL : &state[0], state.size());
+        printf("XDRIVE READY %d\n", ready);
+    }
     const std::vector<uint8_t> speed = exchange(most, target, 0x12, 1, 0x0D);
-    const bool checkPark = parkCheckEnabled();
+    const bool checkPark = hybrid || parkCheckEnabled();
     bool park = false;
     if (checkPark) {
         const std::vector<uint8_t> display = exchange(most, target, 0x18, read, 0xDA27);
-        park = !display.empty() && egsPark(softwareId(egs, 3), &display[0], display.size());
+        park = !display.empty() && egsPark(egsId, &display[0], display.size());
     }
     printf("XDRIVE PARK_CHECK %s\n", checkPark ? "enabled" : "disabled");
-    clock_gettime(CLOCK_MONOTONIC, &now);
+    const bool fresh = started && clock_gettime(CLOCK_MONOTONIC, &now) == 0 &&
+        (now.tv_sec - begin.tv_sec < 2 ||
+         (now.tv_sec - begin.tv_sec == 2 && now.tv_nsec <= begin.tv_nsec));
     printf("PROBE before: DSC=%02X LMV=%02X Park=%d RPM=%d speed=%d\n",
            function.size() == 4 ? function[3] : 0xFF, status.size() >= 6 ? status[5] : 0xFF,
            park,
            rpm.size() == 4 ? ((rpm[2] << 8) | rpm[3]) / 4 : -1,
            speed.size() == 3 ? speed[2] : -1);
-    const bool known = function.size() == 4 && function[0] == 0x62 &&
-                       status.size() >= 6 && status[0] == 0x62;
-    const bool awd = known && function[3] == 1 && status[5] == 0x20;
-    if ((!enable && !awd) ||
-        (checkPark && !park) ||
-        rpm.size() != 4 || rpm[0] != 0x41 || !(rpm[2] | rpm[3]) ||
-        speed.size() != 3 || speed[0] != 0x41 || speed[2] != 0 ||
-        now.tv_sec - begin.tv_sec > 2) {
+    if (!switchAllowed(enable, hybrid, ready, checkPark, park, fresh,
+                       function, status, rpm, speed)) {
         puts("XDRIVE ACTION blocked"); fflush(stdout); _exit(2);
     }
 

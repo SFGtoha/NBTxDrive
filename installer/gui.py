@@ -285,11 +285,10 @@ def poll():
                 event.set()
             elif kind == "identification":
                 text = args[0]
-                match = re.search(r"^XDRIVE STATUS (Verified \(read-only\)|Verified|Diagnostic only|Identification failed)$",
+                match = re.search(r"^XDRIVE STATUS (Verified|Diagnostic only|Identification failed)$",
                                   text, re.MULTILINE)
                 if match:
                     status.set(tr(match[1], {"Verified": "Совместимость подтверждена",
-                                             "Verified (read-only)": "Проверено (только чтение)",
                                              "Diagnostic only": "Только диагностика",
                                              "Identification failed": "Блоки не определены"}[match[1]]))
                     report_link.set(report_url(text))
@@ -388,8 +387,6 @@ if __name__ == "__main__":
     scrollbar.configure(command=output.yview)
     scrollbar.pack(side="right", fill="y")
     output.pack(side="left", fill="both", expand=True)
-    log(tr("40e test build. Hybrid status only. Switching is disabled on the 40e.",
-           "Тестовая сборка для 40e. На гибриде доступны только статус и диагностика."))
     log(tr("Connect via ENET and enter the NBT root password. SSH must be enabled.",
            "Подключите ENET и введите пароль root от NBT. На NBT должен быть включён SSH."))
     window.update_idletasks()

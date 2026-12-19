@@ -6,9 +6,9 @@
 
 **Обычная BMW NBT · Original BMW NBT only**
 
-**Verified** означает совпадение всех трёх ID с одной из разрешённых комбинаций. В последнем столбце указано, что именно проверили на каждом автомобиле. Для F10, 428i, F34 и F15 2016 года подтверждения переключений пока нет.
+**Verified** означает совпадение всех обязательных ID (для 40e также EME) с одной из разрешённых комбинаций. В последнем столбце указано, что именно проверили на каждом автомобиле. Для F10, 428i, F34 и F15 30d 2016 года подтверждения переключений пока нет.
 
-**Verified** means that all three IDs match a supported software combination. The last column lists the tests completed on each car. Switching is still unconfirmed on the F10, 428i, F34 and 2016 F15.
+**Verified** means that all required IDs (including EME for the 40e) match a supported software combination. The last column lists the tests completed on each car. Switching is still unconfirmed on the F10, 428i, F34 and 2016 F15 30d.
 
 [DSC](#dsc) · [LMV](#lmv) · [EGS](#egs) · [Проверка P / Park detection](#gsb231)
 
@@ -16,6 +16,7 @@
 | --- | --- | --- | --- | --- | --- |
 | X5 F15 · 2014 | NBT_M15392A | `0F1BD0` | `0F1480` | `0F14B0` | Developer vehicle / Автомобиль разработчика |
 | X5 F15 30d xDrive · 2016 | NBT_L15325B | `0F1BD0` | `0F1480` | `0F14B8` | **Verified** · Подтверждено чтение в P на месте. ON/OFF не проверяли. / Stationary P reading confirmed. ON/OFF untested. [#5](https://github.com/SFGtoha/NBTxDrive/issues/5#issuecomment-7870641218) |
+| X5 F15 xDrive40e · 2016 | Штатная NBT, версия неизвестна / Original NBT, version unknown | `0F1BD0` | `0F1480` | `0F1F20` | **Verified** · EME_F18 `0F1DE0`. Владелец проверил меню, в [#8](https://github.com/SFGtoha/NBTxDrive/issues/8) есть три замера READY. Журналы переключений v0.2.0 не приложены. / Owner confirmed the menu. Three READY snapshots are available, with no v0.2.0 switching logs. |
 | X3 F25 xDrive · 2013 | Original NBT · HU_NBT SWFL `003.009.004` | `0F1620` | `0F1480` | `0F14B0` | ON и OFF проверены на месте в P с работающим двигателем. Владелец также подтвердил успешные ходовые испытания на площадке по электронной почте. / ON and OFF passed while stationary in P with the engine running. The owner also confirmed successful driving tests on a test lot by email. [#4](https://github.com/SFGtoha/NBTxDrive/issues/4) |
 | 5 Series F10 · 2013 | Штатная NBT, версия неизвестна / Original NBT, version unknown | `0F1BD0` | `0F1480` | `0F14B0` | Владелец подтвердил работоспособность. ID указаны со слов владельца, диагностический лог не предоставлен. / Owner confirmed it works. IDs are owner-reported. No diagnostic log was provided. [#7](https://github.com/SFGtoha/NBTxDrive/issues/7#issuecomment-7871070252) |
 | 428i xDrive · 2014 | `NBT_H14174A` | `0F1860` | `0F1480` | `0F14B0` | **Verified** · DSC / LMV `00 / 60` (0 rpm) → `01 / 20` (819 rpm, P, 0 km/h). Кузов уточняется / Chassis code pending. [#2](https://github.com/SFGtoha/NBTxDrive/issues/2#issuecomment-7870645609) |
@@ -25,35 +26,35 @@
 >
 > **F15 · GSB231** — The Park check in v0.1.3-beta is unreliable. Update to v0.1.4.
 
-## Только диагностика / Diagnostics only
+## BMW X5 xDrive40e · READY
 
-| BMW | Head unit / ГУ | DSC | LMV | EGS | Результат / Result |
-| --- | --- | --- | --- | --- | --- |
-| X5 F15 xDrive40e · 2016 | Штатная NBT, версия неизвестна / Original NBT, version unknown | `0F1BD0` | `0F1480` | `0F1F20` | **Verified (read-only)** · EME_F18 `0F1DE0`. Проверено чтение READY в трёх состояниях. Переключение заблокировано. / READY readings confirmed in three states. Switching disabled. [#8](https://github.com/SFGtoha/NBTxDrive/issues/8) |
+С версии v0.2.0 при открытии меню на 40e плагин читает READY из EME. Если после открытия состояние изменилось, выйдите из меню и откройте его снова. На машине из #8 при выключенном ДВС и нулевых оборотах EME различал зажигание без READY и активный READY. При работающем ДВС (1199 об/мин) READY также был активен. Если EME не отвечает, плагин показывает «READY недоступен». Владелец проверил отображение статуса во всех трёх состояниях на тестовой сборке.
 
-В тестовой v0.1.10-beta.1 при открытии меню на 40e плагин читает READY из EME. Если после открытия состояние изменилось, выйдите из меню и откройте его снова. На машине из #8 при выключенном ДВС и нулевых оборотах EME различал зажигание без READY и активный READY. При работающем ДВС (1199 об/мин) READY также был активен. Если EME не отвечает, плагин показывает «READY недоступен». Само меню этой версии пока не проверено на 40e.
+Starting with v0.2.0, opening the 40e menu reads READY from the EME. Reopen the menu to refresh it. In #8, the EME distinguished ignition on without READY from READY at zero RPM. READY was also active with the petrol engine running at 1,199 RPM. A missing EME response shows “READY unavailable”. The owner confirmed the menu display in all three states on the test build.
 
-In v0.1.10-beta.1, opening the 40e menu reads READY from the EME. Reopen the menu to refresh it. In #8, the EME distinguished ignition on without READY from READY at zero RPM. READY was also active with the petrol engine running at 1,199 RPM. A missing EME response shows “READY unavailable”. The new menu still needs an in-car test.
+Для 40e нужны READY, скорость 0 и селектор в P. Проверка P обязательна. Плагин повторно читает EME перед переключением. Нулевые обороты бензинового двигателя допустимы только при активном READY на этом профиле.
+
+The 40e requires READY, zero speed and Park. The Park check is mandatory. The plugin reads EME again before switching. Zero petrol engine RPM is allowed only with READY active on this profile.
 
 ## Как читать таблицу
 
 Сравните все три строки **Check compatibility**. Кузова и года выпуска для проверки недостаточно. В таблице приведены идентификаторы ПО блоков. Также их можно посмотреть в разделе идентификации DSC, LMV и EGS в ISTA или EDIABAS.
 
 - **Установка.** При отсутствии любого ID установщик блокирует установку. Для другой полностью прочитанной комбинации он запрашивает подтверждение.
-- **Переключение.** С версии v0.1.3-beta плагин повторно проверяет все три ID перед каждым переключением. При несовпадении хотя бы одного ID доступна только диагностика. Если блок не ответил, переключение блокируется.
+- **Переключение.** С версии v0.1.3-beta плагин повторно проверяет все обязательные ID перед каждым переключением. При несовпадении хотя бы одного ID доступна только диагностика. Если блок не ответил, переключение блокируется.
 - **Результат тестов на X5 F15 2014 года.** На стоянке и закрытой площадке проверили оба режима. В OFF машина вела себя как заднеприводная. После возврата в ON журнал показал DSC `01` и LMV `20`. Предупреждения описаны в [инструкции](README.ru.md).
 
-К отчёту обязательно приложите файл `.log` из установщика. Нажмите **Сохранить логи** на стоянке в P с работающим двигателем. Укажите модель, год, версию NBT и три ID. Если блок не ответил, напишите `Unknown`. Не переключайте привод для отчёта.
+К отчёту обязательно приложите файл `.log` из установщика. Нажмите **Сохранить логи** на стоянке в P. На 40e укажите, горит ли READY и работает ли ДВС. Укажите модель, год, версию NBT и три ID. Если блок не ответил, напишите `Unknown`. Не переключайте привод для отчёта.
 
 ## How to read the table
 
 Compare all three software IDs from **Check compatibility**. Cars of the same year and chassis can have different software. You can also read the IDs from the DSC, LMV and EGS identification screens in ISTA or EDIABAS.
 
 - **Installation.** Any missing ID blocks installation. A fully identified, untested combination requires confirmation.
-- **Switching.** Starting with v0.1.3-beta the plugin checks all three IDs before each switch. A mismatch allows diagnostics only. A missing ID blocks switching.
+- **Switching.** Starting with v0.1.3-beta the plugin checks all required IDs before each switch. A mismatch allows diagnostics only. A missing ID blocks switching.
 - **Test results.** Stationary and closed-course tests on the 2014 X5 F15 showed rear-drive behavior in OFF. Returning to ON restored DSC `01` and LMV `20` in the log. See the [guide](README.md) for observed warnings.
 
-A `.log` attachment is required. Click **Save logs** while parked in P with the engine idling. Include the vehicle, year, NBT version and three IDs. Use `Unknown` for missing IDs. Please do not switch modes for a report.
+A `.log` attachment is required. Click **Save logs** while parked in P. For the 40e, report whether READY was displayed and whether the petrol engine was running. Include the vehicle, year, NBT version and three IDs. Use `Unknown` for missing IDs. Please do not switch modes for a report.
 
 ## EDIABAS · Диагностические данные / Diagnostic reference
 

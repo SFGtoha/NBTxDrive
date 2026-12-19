@@ -21,6 +21,7 @@ int main(void) {
     const unsigned char park[] = {0x62,0xDA,0x27,0,1,0,0,0,0};
     checkPark(0x0F14B0);
     checkPark(0x0F14B8);
+    checkPark(0x0F1F20);
     assert(!egsPark(0, park, sizeof(park)));
     assert(!egsPark(0x0F14B9, park, sizeof(park)));
     return 0;
