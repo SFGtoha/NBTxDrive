@@ -1,4 +1,7 @@
 """Windows language, public releases and connection diagnostics."""
+import os
+import tempfile
+from pathlib import Path
 import ctypes
 import json
 import re
@@ -29,6 +32,75 @@ def parse_ssh_port(text):
     if not re.fullmatch(r"[0-9]{1,5}", value) or int(value) > 65535:
         raise ValueError("SSH port must be in 1..65535")
     return int(value)
+
+
+def port_choice(text):
+    return None if text.strip().lower() in ("auto", "авто") else parse_ssh_port(text)
+
+
+def detect_ssh(host):
+    # Reuse the socket so the server banner is consumed by Paramiko.
+    for port in (22, 31):
+        try:
+            sock = socket.create_connection((host, port), timeout=3)
+        except socket.gaierror:
+            raise
+        except OSError:
+            continue
+        try:
+            banner = sock.recv(4, socket.MSG_PEEK)
+            if banner and b"SSH-".startswith(banner):
+                return port, sock
+        except OSError:
+            pass
+        sock.close()
+    raise ConnectionRefusedError("22/31")
+
+
+def endpoint_file():
+    return Path(os.environ["LOCALAPPDATA"]) / "NBTxDrive" / "connection.json"
+
+
+def valid_host(host):
+    return isinstance(host, str) and bool(re.fullmatch(r"[\w.:%-]{1,253}", host))
+
+
+def last_endpoint():
+    try:
+        data = json.loads(endpoint_file().read_text(encoding="utf8"))
+        if valid_host(data["host"]):
+            return data["host"], parse_ssh_port(str(data["port"]))
+    except (OSError, KeyError, TypeError, ValueError):
+        pass
+    return "169.254.199.99", DEFAULT_SSH_PORT
+
+
+def remember_endpoint(host, port):
+    if not valid_host(host):
+        return False
+    try:
+        path = endpoint_file()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as f:
+            json.dump({"host": host, "port": parse_ssh_port(str(port))}, f)
+        try:
+            os.replace(f.name, path)
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+        return True
+    except (OSError, KeyError, ValueError):
+        return False
+
+
+def plugin_problem(text):
+    messages = {
+        "PLUGINS_UNAVAILABLE": ("Plugins folder missing. Wait for iDrive to start and check HMI plugins.",
+                                "Каталог Plugins не найден. Дождитесь запуска iDrive и проверьте плагины HMI."),
+        "PLUGINS_INVALID": ("Plugins is not a directory.", "Путь Plugins не является каталогом."),
+        "PLUGINS_DENIED": ("Cannot access the HMI plugins directory.", "Нет доступа к каталогу плагинов HMI."),
+        "PLUGINS_READONLY": ("Plugins directory is not writable.", "Нет прав на запись в каталог Plugins."),
+    }
+    return tr(*messages[text]) if text in messages else ""
 
 
 def version_key(tag):
@@ -115,6 +187,9 @@ def diagnosis(error, stage, port=DEFAULT_SSH_PORT):
     if isinstance(error, paramiko.ssh_exception.NoValidConnectionsError):
         error = next(iter(error.errors.values()), error)
     number = getattr(error, "winerror", None) or getattr(error, "errno", None)
+    if port == "22/31" and isinstance(error, ConnectionRefusedError):
+        return tr("No SSH banner on ports 22 or 31. Check the address or enter the port manually.",
+                  "Нет приветствия SSH на портах 22 и 31. Проверьте адрес или введите порт вручную.")
     if isinstance(error, ConnectionRefusedError) or number == 10061:
         return tr(f"Port {port} refused the connection. Check the NBT address and enable SSH.",
                   f"Порт {port} отклонил подключение. Проверьте адрес NBT и включён ли SSH.")
@@ -146,6 +221,7 @@ def display_reply(text):
         "Previous installation restored. Check the version and retry.": "Прежняя установка восстановлена. Проверьте версию и повторите.",
         "Update failed. Previous installation restored.": "Ошибка обновления. Прежняя установка восстановлена.",
         "Installation failed. No plugin installed.": "Ошибка установки. Плагин не установлен.",
+        "NBT Plugins folder unavailable. Installation did not start. Check the HMI plugin directory.": "Нет доступа к каталогу Plugins на NBT. Установка не началась. Проверьте каталог плагинов HMI.",
         "Plugin directory unavailable.": "Папка плагина недоступна.",
         "Installation changed. Check again.": "Установка изменилась. Повторите проверку.",
         "Unexpected files in plugin directory. Update stopped.": "В папке плагина есть посторонние файлы. Обновление остановлено.",

@@ -1,3 +1,4 @@
+#include "history.h"
 #include "status.h"
 #include "nbt_image_abi.hpp"
 #include "../diagnostics/park_setting.hpp"
@@ -64,7 +65,7 @@ private:
 
 namespace {
 bmw::PluginApp* g_sysApp=0;
-long mono_s() { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec; }
+long long menuMs() { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec*1000LL+t.tv_nsec/1000000; }
 
 const char* const kCheckLog="/fs/ram3/nbt-xdrive-check.log";
 const char* const kCheckRc="/fs/ram3/nbt-xdrive-check.rc";
@@ -82,9 +83,9 @@ bool runWorker(const char* tool,const char* log,const char* rc) {
     sigfillset(&inh.sigdefault);
     sigemptyset(&inh.sigmask);
     char command[512];
-    snprintf(command,sizeof(command),"%sLD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib "
+    snprintf(command,sizeof(command),"LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib "
              "/var/opt/hmi/data/rw/Plugins/NbtXDrive/%s "
-             ">%s 2>&1; echo $? >%s", log==kSwitchLog ? "if [ -f /fs/ram3/nbt-xdrive-switch.log ]; then mv /fs/ram3/nbt-xdrive-switch.log /fs/ram3/nbt-xdrive-switch.prev.log || exit 1; fi; " : "",tool,log,rc);
+             ">%s 2>&1; echo $? >%s.tmp && mv %s.tmp %s",tool,log,rc,rc,rc);
     char* argv[]={(char*)"/bin/sh",(char*)"-c",command,0};
     const bool ok=spawn("/bin/sh",3,fdmap,&inh,argv,environ)>=0;
     close(nul);
@@ -110,7 +111,7 @@ void showParkSetting();
 
 class XdrivePoll : public bmw::Runnable {
 public:
-    long started;
+    long long started;
     bool active;
     const char* logPath;
     const char* rcPath;
@@ -120,13 +121,15 @@ public:
         if(!g_sysApp)return;
         FILE* rc=fopen(rcPath,"r");
         if(!rc){
-            if(mono_s()-started<40){active=true;g_sysApp->post(this,500);return;}
+            if(menuMs()-started<40000){active=true;g_sysApp->post(this,100);return;}
+            recordOutcome(logPath,menuMs()-started,-1,9,"menu_timeout",true);
             g_sysApp->updateModel(kXdriveModeModel,bmw::TextID(9));
             return;
         }
         int status=-1;
         fscanf(rc,"%d",&status);
         fclose(rc);
+        PollDiagnostic diagnostic;
         unsigned mode=9;
         unsigned function=0x100, qualifier=0x100;
         char action[24]="";
@@ -138,6 +141,7 @@ public:
             FILE* log=fopen(logPath,"r");
             char line[256];
             while(log&&fgets(line,sizeof(line),log)){
+                diagnostic.observe(line);
                 unsigned value;
                 if(sscanf(line,"XDRIVE EGS %x",&egs)==1)continue;
                 if(sscanf(line,"XDRIVE READY %d",&ready)==1)continue;
@@ -167,6 +171,11 @@ public:
         showParkSetting();
         const bool hybridAllowed=ready==1 && (mode==14 || mode==15);
         showDriveControls(verified && (g_hybrid ? hybridAllowed : (status==0 || !strcmp(action,"blocked"))));
+        const bool failed=status!=0 || mode==9 || mode==17 || mode==24 ||
+            (logPath==kSwitchLog && strcmp(action,"accepted"));
+        mode=diagnostic.display(mode,action);
+        recordOutcome(logPath,menuMs()-started,status,mode,
+                      action[0]?action:(failed?"poll_error":"check"),failed);
         g_sysApp->updateModel(kXdriveModeModel,bmw::TextID(mode));
     }
 };
@@ -177,18 +186,25 @@ bool xdriveStart(const char* tool,bool switching=false) {
     showDriveControls(false);
     g_xdrivePoll.logPath=switching?kSwitchLog:kCheckLog;
     g_xdrivePoll.rcPath=switching?kSwitchRc:kCheckRc;
+    g_xdrivePoll.started=menuMs();
+    if(switching && !rotateSwitch(kSwitchLog)){
+        recordOutcome(kSwitchLog,0,-1,9,"history_error",true);
+        g_sysApp->updateModel(kXdriveModeModel,bmw::TextID(9));
+        return true;
+    }
     if(unlink(g_xdrivePoll.rcPath)!=0&&access(g_xdrivePoll.rcPath,F_OK)==0){
+        recordOutcome(g_xdrivePoll.logPath,0,-1,9,"rc_cleanup_error",true);
         g_sysApp->updateModel(kXdriveModeModel,bmw::TextID(9));
         return true;
     }
     if(!runWorker(tool,g_xdrivePoll.logPath,g_xdrivePoll.rcPath)){
+        recordOutcome(g_xdrivePoll.logPath,menuMs()-g_xdrivePoll.started,-1,9,"spawn_error",true);
         g_sysApp->updateModel(kXdriveModeModel,bmw::TextID(9));
         return true;
     }
-    g_sysApp->updateModel(kXdriveModeModel,bmw::TextID(8));
-    g_xdrivePoll.started=mono_s();
+    g_sysApp->updateModel(kXdriveModeModel,bmw::TextID(switching?28:8));
     g_xdrivePoll.active=true;
-    g_sysApp->post(&g_xdrivePoll,500);
+    g_sysApp->post(&g_xdrivePoll,100);
     return true;
 }
 void showParkSetting() {

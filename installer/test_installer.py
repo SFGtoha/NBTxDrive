@@ -65,7 +65,7 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(ssh.return_value.__enter__.return_value.connect.call_args.kwargs["port"], 22)
             self.assertEqual(remote.call_count, 1)
             self.assertEqual(remote.call_args.args[1], "version")
-            self.assertEqual([x[0] for x in gui.events.queue], ["log", "installed", "done"])
+            self.assertEqual([x[0] for x in gui.events.queue], ["endpoint", "log", "installed", "log", "done"])
 
     def test_custom_ssh_port(self):
         for value, expected in (("1", 1), ("22", 22), (" 031 ", 31), ("65535", 65535)):

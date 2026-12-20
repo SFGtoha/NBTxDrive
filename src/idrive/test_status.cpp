@@ -46,5 +46,16 @@ int main() {
     assert(switchAllowed(true,true,1,true,true,true,f,l,rpm,speed));
     assert(switchAllowed(true,true,1,true,true,true,f,l,{0x41,0x0C,0,0},speed));
     assert(!switchAllowed(false,true,1,true,true,true,f,l,rpm,speed));
+    PollDiagnostic diag;
+    diag.observe("TRACE ecu=19 service=22 id=4002 elapsed_ms=1200 result=timeout pending=0");
+    assert(diag.display(12,"blocked")==31);
+    assert(diag.display(14,"accepted")==14);
+    assert(diag.display(14,"no-ack")==39);
+    assert(diag.display(15,"unconfirmed")==40);
+    diag.observe("TRACE ecu=29 service=2E id=DBE1 elapsed_ms=20 result=ecu_negative pending=0");
+    assert(diag.display(14,"no-ack")==36);
+    PollDiagnostic missing;
+    missing.observe("XDRIVE no MOST diagnostic tunnel");
+    assert(missing.display(17,"")==29);
     return 0;
 }

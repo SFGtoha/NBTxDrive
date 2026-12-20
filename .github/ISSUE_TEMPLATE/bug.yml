@@ -28,7 +28,7 @@ body:
     attributes:
       label: Installer and plugin versions / Версии установщика и плагина
       description: Use the ZIP name and iDrive footer if available. / Смотрите имя ZIP и подпись в меню iDrive. Если версия неизвестна, укажите Unknown.
-      placeholder: Windows 11, installer v0.2.0, plugin v0.2.0
+      placeholder: Windows 11, installer v0.2.1, plugin v0.2.1
     validations:
       required: true
   - type: input

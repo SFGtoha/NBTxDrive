@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: Скачать установщик для Windows / Download Windows installer
-    url: https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.0/NBTxDrive-v0.2.0-windows.zip
+    url: https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.1/NBTxDrive-v0.2.1-windows.zip
     about: Распакуйте ZIP и запустите NBTxDrive-Installer-GUI.exe / Extract the ZIP and run the EXE.

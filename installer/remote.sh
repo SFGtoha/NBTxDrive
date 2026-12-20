@@ -6,9 +6,18 @@ legacy_backup=$root/NbtXDrive-installer-backup
 previous=$root/NbtXDrive-installer-previous
 stage=$root/NbtXDrive-installer-stage
 tmp=/fs/ram3/nbt-xdrive-installer
+plugins_error() {
+    if ! test -x "$root"; then echo PLUGINS_DENIED
+    elif ! test -e "$root/Plugins"; then echo PLUGINS_UNAVAILABLE
+    elif ! test -d "$root/Plugins"; then echo PLUGINS_INVALID
+    elif ! test -r "$root/Plugins" || ! test -x "$root/Plugins"; then echo PLUGINS_DENIED
+    elif ! test -w "$root/Plugins"; then echo PLUGINS_READONLY
+    fi
+}
 case "$1" in
 version)
-    if ! test -d "$root/Plugins"; then echo UNKNOWN
+    problem=$(plugins_error)
+    if test -n "$problem"; then echo "$problem"
     elif ! test -d "$plugin"; then echo ABSENT
     elif test -r "$plugin/NbtXDrive.xml"; then grep 'NBTxDrive v' "$plugin/NbtXDrive.xml" || echo UNKNOWN
     else echo UNKNOWN; fi
@@ -23,8 +32,9 @@ reboot)
     ./nbt_reset
     exit 0 ;;
 logs)
-    for name in check.log switch.log switch.prev.log; do
+    for name in check.log switch.log switch.log.1 switch.log.2 switch.log.3 switch.log.4 switch.log.5 switch.log.6 switch.log.7 switch.log.8 switch.log.9 switch.log.failed check.log.failed switch.prev.log; do
         file=/fs/ram3/nbt-xdrive-$name
+        case "$name" in check.log|switch.log) ;; *) test -f "$file" || continue ;; esac
         echo
         echo "=== $name ==="
         if test -f "$file"; then tail -c 65536 "$file"; else echo '(missing)'; fi
@@ -107,7 +117,10 @@ else
     exit 2
 fi
 case "$1" in install|install-confirmed|update|update-confirmed) ;; *) exit 0 ;; esac
-test -d "$root/Plugins"
+if test -n "$(plugins_error)"; then
+    echo 'NBT Plugins folder unavailable. Installation did not start. Check the HMI plugin directory.'
+    exit 5
+fi
 if test -L "$plugin" || test -L "$previous" || test -L "$stage"; then
     echo 'Unsafe plugin path. No replacement performed.'
     exit 4

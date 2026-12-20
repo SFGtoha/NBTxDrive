@@ -1,6 +1,43 @@
 #ifndef NBT_XDRIVE_STATUS_H
 #define NBT_XDRIVE_STATUS_H
 #include <string.h>
+#include <stdio.h>
+
+// Only affects the displayed result. Eligibility is computed separately.
+struct PollDiagnostic {
+    unsigned error;
+    bool rejected;
+    PollDiagnostic():error(0),rejected(false) {}
+    void observe(const char* line) {
+        if (strstr(line,"no MOST diagnostic tunnel") || strstr(line,"TRACE MOST start failed")) {
+            error=29;
+            return;
+        }
+        unsigned ecu,service,id;
+        if (sscanf(line,"TRACE ecu=%x service=%x id=%x",&ecu,&service,&id)!=3) return;
+        if (strstr(line," result=reply ")) return;
+        if (service==0x2E) {
+            rejected=strstr(line," result=ecu_negative ")!=NULL;
+            return;
+        }
+        if (error) return;
+        if (strstr(line," result=ecu_negative ")) error=37;
+        else if (strstr(line," result=timeout "))
+            error=ecu==0x29 ? 30 : ecu==0x19 ? 31 : ecu==0x18 ? 32 :
+                  ecu==0x3A ? 33 : ecu==0x12 && id==0x0C ? 34 :
+                  ecu==0x12 && id==0x0D ? 35 : 38;
+        else error=38;
+    }
+    unsigned display(unsigned mode,const char* action) const {
+        if (!strcmp(action,"accepted")) return mode;
+        if (rejected) return 36;
+        if (!strcmp(action,"no-ack")) return 39;
+        if (!strcmp(action,"unconfirmed")) return 40;
+        if (error && (mode==9 || mode==12 || mode==13 || mode==17 || mode==24))
+            return error;
+        return mode;
+    }
+};
 
 static inline unsigned hybridMode(int status, int ready, unsigned function, unsigned qualifier) {
     if (status || (ready != 0 && ready != 1)) return 24;

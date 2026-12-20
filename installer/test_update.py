@@ -104,7 +104,33 @@ class Transaction(unittest.TestCase):
         self.assertEqual(extra.read_bytes(), b"keep")
 
 
+    def test_missing_plugins_folder(self):
+        self.plugin.parent.rmdir()
+        self.assertIn(b"PLUGINS_UNAVAILABLE", self.invoke("version"))
+        self.assertIn(b"Plugins folder unavailable", self.invoke("install",5))
+
+    def test_history_export(self):
+        for suffix in ["", ".failed"]+[f".{i}" for i in range(1,10)]:
+            (self.root/("nbt-xdrive-switch.log"+suffix)).write_text("entry"+suffix+"!")
+        (self.root/"nbt-xdrive-check.log.failed").write_text("poll_error")
+        self.archive=b'#!/bin/sh\necho "snapshot $1"\n'
+        text=self.invoke("logs").decode()
+        for suffix in ["", ".failed"]+[f".{i}" for i in range(1,10)]:
+            self.assertIn("entry"+suffix+"!", text)
+        self.assertIn("poll_error",text)
+        self.assertIn("snapshot --snapshot",text)
+
+
 class UpdateGUI(unittest.TestCase):
+    def test_export_version(self):
+        with patch.object(gui, "events", queue.Queue(), create=True), patch.object(gui.paramiko, "SSHClient"), patch.object(gui, "remote") as remote:
+            remote.side_effect=[(0,'NBTxDrive v0.2.0"'),(0,"snapshot")]
+            gui.work("logs","example.invalid","secret")
+            data,=[item[1] for item in gui.events.queue if item[0]=="save"]
+            self.assertIn("installer="+gui.VERSION+" plugin_on_disk=v0.2.0 exported_utc=",data)
+            self.assertNotIn("secret",data)
+            self.assertTrue(data.endswith("snapshot"))
+
     def test_no_downgrade_and_confirm(self):
         for version, accepted, expected in (("v9.0.0", True, ["version"]),
                                             ("v0.1.0", False, ["version"]),

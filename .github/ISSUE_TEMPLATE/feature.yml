@@ -1,0 +1,33 @@
+name: Feature request / Предложить улучшение
+description: Suggest an improvement to NBTxDrive / Предложите улучшение NBTxDrive
+title: "[Feature] "
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / Раздел
+      options:
+        - Installer / Установщик
+        - iDrive
+        - Diagnostics / Диагностика
+        - Documentation / Документация
+        - Other / Другое
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you facing? / Что сейчас неудобно?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How should it work? / Как это должно работать?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Optional examples or screenshots / Примеры или скриншоты по желанию
+      description: This is public. Remove passwords, VIN, serial numbers and personal data. / Это публичная форма. Удалите пароли, VIN, серийные номера и личные данные.

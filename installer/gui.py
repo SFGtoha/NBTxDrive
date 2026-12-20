@@ -1,3 +1,5 @@
+from contextlib import ExitStack
+from support import detect_ssh, last_endpoint, remember_endpoint, port_choice, plugin_problem
 import hashlib
 import os
 import io
@@ -17,7 +19,7 @@ from zipfile import ZipFile
 import paramiko
 
 from support import (DEFAULT_SSH_PORT, HostChanged, HostStoreError, diagnosis, display_reply,
-                     installed_version, latest_release, parse_ssh_port, tr, update_error, version_key)
+                     installed_version, latest_release, tr, update_error, version_key)
 
 ROOT = Path(__file__).resolve().parent
 
@@ -73,10 +75,16 @@ class TrustHost(paramiko.MissingHostKeyPolicy):
             raise HostStoreError() from error
 
 
+def log_header(plugin):
+    from datetime import datetime, timezone
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return f"NBTxDrive installer={VERSION} plugin_on_disk={plugin} exported_utc={stamp}\n"
+
+
 def remote(client, action, expected=""):
     script = (ROOT / "remote.sh").read_text(encoding="ascii")
     with client.get_transport().open_session(timeout=15) as channel:
-        channel.settimeout(45)
+        channel.settimeout(90 if action == "logs" else 45)
         channel.set_combine_stderr(True)
         command = f"sh -c {shlex.quote(script)} nbt-xdrive {action}"
         if action in ("update", "update-confirmed"):
@@ -147,19 +155,35 @@ def compare_plugin():
 def work(action, host, password, port=DEFAULT_SSH_PORT):
     stage = "connect"
     try:
-        with paramiko.SSHClient() as client:
+        with ExitStack() as stack, paramiko.SSHClient() as client:
             client.set_missing_host_key_policy(TrustHost())
-            client.connect(host, port=port, username="root", password=password, look_for_keys=False,
+            sock = None
+            if port is None:
+                port, sock = detect_ssh(host)
+                stack.callback(sock.close)
+            client.connect(host, port=port, sock=sock, username="root", password=password, look_for_keys=False,
                            allow_agent=False, timeout=10, banner_timeout=15, auth_timeout=15)
             stage = "remote"
-            events.put(("log", tr("SSH connected. Login successful.", "SSH подключён. Вход выполнен.")))
+            events.put(("endpoint", host, port))
+            events.put(("log", tr(f"SSH port {port}. Login successful.", f"SSH, порт {port}. Вход выполнен.")))
             operation, expected = action, ""
+            if action == "logs":
+                version_rc, version_text = remote(client, "version")
+                plugin = installed_version(version_text) if not version_rc else "unknown"
             if action in ("connection", "check", "verify", "install"):
                 code, text = remote(client, "version")
                 if code:
                     raise RuntimeError(f"version: {code}")
                 current = installed_version(text)
                 events.put(("installed", current))
+                problem = plugin_problem(text.strip())
+                if problem:
+                    events.put(("log", problem))
+                    if action == "install":
+                        events.put(("log", tr("Installation did not start.", "Установка не началась.")))
+                        return
+                elif action == "connection":
+                    events.put(("log", tr("Plugins directory accessible.", "Каталог Plugins доступен.")))
                 if action == "install" and text.strip() != "ABSENT":
                     if current.startswith("v") and version_key(current) > version_key(VERSION):
                         events.put(("log", tr("A newer version is installed. Downgrade blocked.",
@@ -175,6 +199,8 @@ def work(action, host, password, port=DEFAULT_SSH_PORT):
                 if action == "connection":
                     return
             code, text = remote(client, operation, expected)
+            if action == "logs":
+                text = log_header(plugin) + text
             if action in ("install", "check"):
                 events.put(("identification", text))
             if action == "install" and code == 3:
@@ -194,7 +220,7 @@ def work(action, host, password, port=DEFAULT_SSH_PORT):
             if action == "logs" and code == 0:
                 events.put(("save", text))
     except Exception as error:
-        events.put(("log", diagnosis(error, stage, port)))
+        events.put(("log", diagnosis(error, stage, port or "22/31")))
         if not isinstance(error, (HostChanged, HostStoreError)):
             detail = str(error)
             if password:
@@ -231,7 +257,7 @@ def start(action):
         messagebox.showerror(tr("NBT address", "Адрес NBT"), tr("Enter the NBT address.", "Укажите адрес NBT."), parent=window)
         return
     try:
-        port = parse_ssh_port(ssh_port.get())
+        port = port_choice(ssh_port.get())
     except ValueError:
         messagebox.showerror(tr("SSH port", "Порт SSH"),
                              tr("Enter a port from 1 to 65535.", "Укажите порт от 1 до 65535."), parent=window)
@@ -252,7 +278,8 @@ def start(action):
     report_button.configure(state="disabled")
     for button in buttons:
         button.configure(state="disabled")
-    endpoint = f"[{address}]:{port}" if ":" in address else f"{address}:{port}"
+    label = port or "Auto (22/31)"
+    endpoint = f"[{address}]:{label}" if ":" in address else f"{address}:{label}"
     log(tr("Connecting to ", "Подключение к ") + endpoint + "…")
     threading.Thread(target=work, args=(action, address, password.get(), port), daemon=True).start()
 
@@ -263,6 +290,9 @@ def poll():
             kind, *args = events.get_nowait()
             if kind == "log":
                 log(args[0])
+            elif kind == "endpoint":
+                if not remember_endpoint(*args):
+                    log(tr("Could not save address and port.", "Не удалось сохранить адрес и порт."))
             elif kind == "update":
                 show_update(*args)
             elif kind == "installed":
@@ -346,10 +376,11 @@ if __name__ == "__main__":
     ttk.Label(fields, text=tr("Root password", "Пароль root")).grid(row=1, column=0, sticky="w", pady=6)
     ttk.Label(fields, text=tr("SSH port", "Порт SSH")).grid(row=2, column=0, sticky="w")
     host = ttk.Entry(fields)
-    host.insert(0, "169.254.199.99")
+    saved_host, saved_port = last_endpoint()
+    host.insert(0, saved_host)
     password = ttk.Entry(fields, show="•")
-    port_var = tk.StringVar(value=str(DEFAULT_SSH_PORT))
-    ssh_port = ttk.Entry(fields, textvariable=port_var, width=8)
+    port_var = tk.StringVar(value=str(saved_port))
+    ssh_port = ttk.Combobox(fields, textvariable=port_var, values=("22", "31", tr("Auto", "Авто")), width=8)
     host.grid(row=0, column=1, sticky="ew", padx=(12, 0))
     password.grid(row=1, column=1, sticky="ew", padx=(12, 0))
     ssh_port.grid(row=2, column=1, sticky="w", padx=(12, 0))

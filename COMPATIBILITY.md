@@ -20,6 +20,7 @@
 | X3 F25 xDrive · 2013 | Original NBT · HU_NBT SWFL `003.009.004` | `0F1620` | `0F1480` | `0F14B0` | ON и OFF проверены на месте в P с работающим двигателем. Владелец также подтвердил успешные ходовые испытания на площадке по электронной почте. / ON and OFF passed while stationary in P with the engine running. The owner also confirmed successful driving tests on a test lot by email. [#4](https://github.com/SFGtoha/NBTxDrive/issues/4) |
 | 5 Series F10 · 2013 | Штатная NBT, версия неизвестна / Original NBT, version unknown | `0F1BD0` | `0F1480` | `0F14B0` | Владелец подтвердил работоспособность. ID указаны со слов владельца, диагностический лог не предоставлен. / Owner confirmed it works. IDs are owner-reported. No diagnostic log was provided. [#7](https://github.com/SFGtoha/NBTxDrive/issues/7#issuecomment-7871070252) |
 | 428i xDrive · 2014 | `NBT_H14174A` | `0F1860` | `0F1480` | `0F14B0` | **Verified** · DSC / LMV `00 / 60` (0 rpm) → `01 / 20` (819 rpm, P, 0 km/h). Кузов уточняется / Chassis code pending. [#2](https://github.com/SFGtoha/NBTxDrive/issues/2#issuecomment-7870645609) |
+| 4 Series F32 xDrive · year unknown / год неизвестен | NBT · version unknown / версия неизвестна | `0F1860` | `0F1480` | `0F14B0` | **Verified** · v0.2.0, P, 0 km/h. DSC / LMV `00 / 28` → `01 / 20` → `00 / 28`. Обе команды приняты. Владелец подтвердил отключение, отметил задержки и разовую ошибку опроса вне двух записей. / Both commands accepted. Owner reports disengagement, delays and one polling error outside the two records. |
 | 3 Series GT F34 xDrive · 2015 · N26 | Original NBT, version unknown / Штатная NBT, версия неизвестна | `0F1860` | `0F1480` | `0F14B0` | **Verified** · v0.2.0, P, 0 km/h. DSC / LMV `01 / 20` → `00 / 28` → `01 / 20`. Обе команды приняты на месте, отключение передней оси не подтверждено. / Both commands were accepted at rest. Front axle disengagement remains unconfirmed. [Лог / Log](https://github.com/SFGtoha/NBTxDrive/issues/3#issuecomment-7873161365) · [#3](https://github.com/SFGtoha/NBTxDrive/issues/3#issuecomment-7873303528) |
 
 > **F15 · GSB231** — Проверка P в v0.1.3-beta ненадёжна. Обновитесь до v0.1.4.
@@ -35,6 +36,15 @@ Starting with v0.2.0, opening the 40e menu reads READY from the EME. Reopen the 
 Для 40e нужны READY, скорость 0 и селектор в P. Проверка P обязательна. Плагин повторно читает EME перед переключением. Нулевые обороты бензинового двигателя допустимы только при активном READY на этом профиле.
 
 The 40e requires READY, zero speed and Park. The Park check is mandatory. The plugin reads EME again before switching. Zero petrol engine RPM is allowed only with READY active on this profile.
+
+## Ждём логи / Awaiting logs
+
+Эти сообщения не меняют список разрешённых комбинаций. / These reports do not change the verified ID list.
+
+- [#9](https://github.com/SFGtoha/NBTxDrive/issues/9) · F15 2016. Уточняем DSC 0F18D0 или 0F1BD0. / DSC ID pending confirmation.
+- [#9](https://github.com/SFGtoha/NBTxDrive/issues/9) · 535d 2013, NBT_O16255A. Нужны кузов и ID блоков. / Chassis and ECU IDs pending.
+- [#10](https://github.com/SFGtoha/NBTxDrive/issues/10) · F11 530d xDrive 2016. Владелец проверил собственную модификацию ранней версии. / Owner tested a modified early build.
+
 
 ## Как читать таблицу
 
