@@ -1,13 +1,15 @@
 # NBTxDrive
 
 > [!WARNING]
-> **Updating from v0.1.3-beta.** The previous release could allow switching outside Park. Update to v0.2.1. [Details](COMPATIBILITY.md#gsb231).
+> **Updating from v0.1.3-beta.** The previous release could allow switching outside Park. Update to v0.2.2. [Details](COMPATIBILITY.md#gsb231).
 
-**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.1/NBTxDrive-v0.2.1-windows.zip>)** · [Инструкция на русском](README.ru.md)
+**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.2/NBTxDrive-v0.2.2-windows.zip>)** · [Инструкция на русском](README.ru.md)
 
-**[Download for Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.1/NBTxDrive-v0.2.1-windows.zip>)** · [All releases](https://github.com/SFGtoha/NBTxDrive/releases) · [Compatibility](COMPATIBILITY.md) · [Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
+**[Download for Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.2/NBTxDrive-v0.2.2-windows.zip>)** · [All releases](https://github.com/SFGtoha/NBTxDrive/releases) · [Compatibility](COMPATIBILITY.md) · [Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
 
-Extract the ZIP and open **`NBTxDrive-Installer-GUI.exe`** on your Windows PC. The green **Code → Download ZIP** button downloads the source code. The installer is in the Windows ZIP linked above.
+**[Mac · Apple Silicon](https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.2/NBTxDrive-v0.2.2-macos-arm64.zip)** · **[Mac · Intel](https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.2/NBTxDrive-v0.2.2-macos-x86_64.zip)**
+
+Extract the ZIP for your system. Run **NBTxDrive-Installer-GUI.exe** on Windows or open **NBTxDrive.app** on macOS. The Mac app is not notarized by Apple. Code → Download ZIP downloads the source code.
 
 NBTxDrive adds **Vehicle information → xDrive** to the original BMW NBT. Opening the menu checks the drive status. The plugin offers xDrive ON and OFF. Switching has been tested on the 2014 X5 F15 and 2013 X3 F25. See the [matrix](COMPATIBILITY.md) for other vehicles. **NBT EVO is unsupported.**
 
@@ -19,9 +21,7 @@ NBTxDrive adds **Vehicle information → xDrive** to the original BMW NBT. Openi
 
 ## Connection and updates
 
-Set **SSH port** to the port your NBT uses. The default is `22`. For example, enter `31` if SSH is listening there.
-
-**Port selection in v0.2.1**. Select **Auto** to look for SSH on 22, then 31, or enter any port from 1 to 65535. After login the installer remembers the address and actual port in %LOCALAPPDATA%\NBTxDrive\connection.json. It never saves the password or retries authentication on another port after a login failure or key change.
+**Auto** checks ports 22 and 31 by default. You can enter any port from 1 to 65535 manually. The installer remembers the address and port selection mode. It never saves the password.
 
 **Test connection** also checks the Plugins directory. If unavailable, let iDrive finish starting and check again. Report the exact message if it persists.
 
@@ -37,7 +37,7 @@ The installer uses Russian on Windows with a Russian display language and Englis
 
 ## Check your car first
 
-1. Park the vehicle. Connect the Windows PC to the car over ENET. You need SSH access to the NBT and its root password. SSH can be enabled independently for free. This project covers NBTxDrive only.
+1. Park the vehicle. Connect your PC or Mac to the car over ENET. You need SSH access to the NBT and its root password. SSH can be enabled independently for free. This project covers NBTxDrive only.
 2. Open the extracted installer. It includes an SSH client. Enter the **NBT address** (default `169.254.199.99`) and **Root password**. Use a trusted direct connection on first use. The installer automatically remembers the SSH fingerprint per address and blocks changed keys. When replacing the NBT or switching cars at the same address, independently verify the new device first. Then close the installer and rename `%LOCALAPPDATA%\NBTxDrive\hosts` to reset all saved fingerprints.
 3. Click **Check compatibility**. Copy the three software IDs next to DSC, LMV and EGS. On the 40e, also check the EME ID. See the [compatibility matrix](COMPATIBILITY.md).
 
@@ -76,7 +76,7 @@ In **Vehicle information → xDrive → Settings**, **Check selector in P** is e
 
 ## Troubleshooting and removal
 
-- **No EXE in the archive?** Download [the Windows ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.1/NBTxDrive-v0.2.1-windows.zip>) on your PC. The `.sha256` file is a [checksum](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.1/NBTxDrive-v0.2.1-windows.zip.sha256>).
+- **No EXE in the archive?** Download [the Windows ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.2/NBTxDrive-v0.2.2-windows.zip>) on your PC. The `.sha256` file is a [checksum](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.2/NBTxDrive-v0.2.2-windows.zip.sha256>).
 - **Connection failed?** Check the ENET connection, NBT address, SSH access and root password. Copy the exact error text for your report.
 - **Need logs?** Before rebooting, click **Save logs** and choose a file. The file includes available menu and switching logs plus a fresh read-only snapshot with raw DSC and LMV replies, engine RPM, vehicle speed, EGS selector data and DSC/LMV fault codes and status bytes. This works over SSH even before plugin installation. Enter the NBT software version manually in the compatibility report. `(missing)` means the file was unavailable. For installer errors, also copy the window output. Remove VIN, credentials and personal information before [submitting a report](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml).
 - **Remove the plugin?** Proceed only if the status is already **xDrive ON**. Click **Uninstall**, type `UNINSTALL`, then **Reboot HU**.
