@@ -37,7 +37,7 @@ jobs:
       - name: Validate version and architecture
         shell: bash
         env:
-          REQUESTED: ${{ inputs.version || github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) }}
+          REQUESTED: ${{ inputs.version || github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
           TARGET: ${{ matrix.target }}
         run: |
           version=$(tr -d '\r\n' < installer/version.txt)
