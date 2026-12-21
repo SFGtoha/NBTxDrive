@@ -19,7 +19,7 @@ static bool rotateSwitch(const char* path) {
 static void recordOutcome(const char* path,long long elapsed,int rc,unsigned mode,const char* result,bool failed) {
     FILE* out=fopen(path,"a");
     if (!out) return;
-    fprintf(out,"TRACE menu=v0.2.1 total_ms=%lld rc=%d mode=%u result=%s\n",elapsed,rc,mode,result);
+    fprintf(out,"TRACE menu=v0.2.2 total_ms=%lld rc=%d mode=%u result=%s\n",elapsed,rc,mode,result);
     fclose(out);
     if (!failed) return;
     char temp[160],last[160];

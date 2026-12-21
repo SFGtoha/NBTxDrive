@@ -1,4 +1,4 @@
-"""Package an already built Windows GUI with the documentation and notices."""
+"""Package an already built desktop GUI with the documentation and notices."""
 import hashlib
 from importlib.metadata import distribution
 from pathlib import Path
@@ -15,42 +15,71 @@ if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-beta(?:\.\d+)?)?", version):
 if version != (installer / "version.txt").read_text().strip():
     raise SystemExit("Package version must match installer/version.txt")
 dist = installer / "dist"
-archive = dist / f"NBTxDrive-{version}-windows.zip"
-python = Path(sys.base_prefix)
-files = {name: repo / name for name in (
-    "README.md", "README.ru.md", "NOTICE.md", "COMPATIBILITY.md",
-    "LICENSE", "LICENSE.NBT-AAD.md", "LICENSE.iDriveDeck",
-    "images/installer.jpg", "images/f15-idrive-xdrive.png",
+import platform
+import shutil
+import subprocess
+import tempfile
+
+mac = sys.platform == "darwin"
+target = "macos-" + platform.machine() if mac else "windows"
+archive = dist / f"NBTxDrive-{version}-{target}.zip"
+app = "NBTxDrive.app" if mac else "NBTxDrive-Installer-GUI.exe"
+files = {"Docs/" + name: repo / name for name in (
+    "README.md", "README.ru.md", "COMPATIBILITY.md",
 )}
-exe = "NBTxDrive-Installer-GUI.exe"
-files[exe] = dist / exe
+for name in ("NOTICE.md", "LICENSE", "LICENSE.NBT-AAD.md", "LICENSE.iDriveDeck"):
+    files["Docs/Licenses/" + name] = repo / name
 for name in ("nbt_reset.c", "hsfz.h", "LICENSE-GPL-3.0.txt"):
-    files["nbt_reset-source/" + name] = installer / "reboot" / name
-files["third-party/Python-LICENSE.txt"] = python / "LICENSE.txt"
-files["third-party/Tk-license.terms"] = python / "tcl/tk8.6/license.terms"
-files["third-party/Tcl-license.terms"] = installer / "Tcl-license.terms"
-for package in ("paramiko", "bcrypt", "cryptography", "PyNaCl", "cffi", "pycparser",
-                "pyinstaller", "pywin32-ctypes"):
+    files["Docs/nbt_reset-source/" + name] = installer / "reboot" / name
+third = "Docs/Licenses/third-party/"
+if mac:
+    import sysconfig
+    files[third + "Python-LICENSE.txt"] = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"
+    files[third + "Tk-license.terms"] = installer / "Tk-license.terms"
+else:
+    python = Path(sys.base_prefix)
+    files[third + "Python-LICENSE.txt"] = python / "LICENSE.txt"
+    files[third + "Tk-license.terms"] = python / "tcl/tk8.6/license.terms"
+files[third + "Tcl-license.terms"] = installer / "Tcl-license.terms"
+packages = ["paramiko", "bcrypt", "cryptography", "PyNaCl", "cffi", "pycparser", "pyinstaller"]
+if not mac:
+    packages.append("pywin32-ctypes")
+for package in packages:
     dep = distribution(package)
     notices = [item for item in dep.files if item.name.lower().startswith(("license", "copying", "notice"))]
     if not notices:
         raise SystemExit(f"Missing license for {package}")
     for item in notices:
-        files[f"third-party/{package}/{item.name}"] = dep.locate_file(item)
+        files[f"{third}{package}/{item.name}"] = dep.locate_file(item)
 
-with ZipFile(archive, "w", ZIP_DEFLATED) as output:
+with tempfile.TemporaryDirectory() as tmp:
+    stage = Path(tmp)
     for name, path in files.items():
-        if name in ("README.md", "README.ru.md"):
+        dest = stage / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if path.name.startswith("README"):
             guide = path.read_text(encoding="utf-8")
-            current = re.search(r"/releases/download/([^/]+)/", guide)
-            if not current:
-                raise SystemExit(f"Missing download URL in {name}")
-            guide = guide.replace("/releases/download/" + current.group(1) + "/", "/releases/download/" + version + "/")
-            output.writestr(name, guide)
+            guide = re.sub(r"images/([\w.-]+)", r"https://raw.githubusercontent.com/SFGtoha/NBTxDrive/main/images/\1", guide)
+            dest.write_text(guide, encoding="utf-8")
         else:
-            output.write(path, name)
+            shutil.copyfile(path, dest)
+    if mac:
+        # Preserve bundle permissions, symlinks and signatures.
+        subprocess.run(["ditto", dist / app, stage / app], check=True)
+        archive.unlink(missing_ok=True)
+        subprocess.run(["ditto", "-c", "-k", "--norsrc", stage, archive], check=True)
+        with tempfile.TemporaryDirectory() as extracted:
+            subprocess.run(["ditto", "-x", "-k", archive, extracted], check=True)
+            subprocess.run([Path(extracted) / app / "Contents/MacOS/NBTxDrive", "--self-test"], check=True)
+    else:
+        with ZipFile(archive, "w", ZIP_DEFLATED) as output:
+            output.write(dist / app, app)
+            for name in files:
+                output.write(stage / name, name)
 with ZipFile(archive) as check:
-    if check.testzip() or set(check.namelist()) != set(files):
+    names = set(check.namelist())
+    if (check.testzip() or not set(files).issubset(names) or
+            {name.split("/")[0] for name in names} != {"Docs", app}):
         raise SystemExit("Invalid ZIP")
 digest = hashlib.sha256(archive.read_bytes()).hexdigest()
 archive.with_suffix(".zip.sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")

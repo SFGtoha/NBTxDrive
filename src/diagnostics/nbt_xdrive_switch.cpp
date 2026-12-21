@@ -69,8 +69,9 @@ int changeMode(bool enable) {
     const std::vector<uint8_t> speed = exchange(most, target, 0x12, 1, 0x0D);
     const bool checkPark = hybrid || parkCheckEnabled();
     bool park = false;
+    std::vector<uint8_t> display;
     if (checkPark) {
-        const std::vector<uint8_t> display = exchange(most, target, 0x18, read, 0xDA27);
+        display = exchange(most, target, 0x18, read, 0xDA27);
         park = !display.empty() && egsPark(egsId, &display[0], display.size());
     }
     printf("XDRIVE PARK_CHECK %s\n", checkPark ? "enabled" : "disabled");
@@ -85,6 +86,8 @@ int changeMode(bool enable) {
     printf("TRACE preconditions fresh=%d ready=%d\n", fresh, ready);
     if (!switchAllowed(enable, hybrid, ready, checkPark, park, fresh,
                        function, status, rpm, speed)) {
+        printf("XDRIVE BLOCK_REASON %u\n", blockedMessage(hybrid, ready, checkPark, park,
+               fresh, display, function, status, rpm, speed));
         puts("XDRIVE ACTION blocked"); fflush(stdout); finish(2);
     }
 

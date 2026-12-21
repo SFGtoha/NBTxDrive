@@ -102,11 +102,13 @@ if test "$1" = verify; then
     echo 'Files differ from this installer. Check the versions.'
     exit 5
 fi
+case "$1" in install*|update*) echo 'STEP identify' ;; esac
 result=0
 ./nbt_xdrive_check > "$tmp/check.txt" 2>&1 || result=$?
 grep -E '^XDRIVE (DSC|LMV|EGS|EME) [[:xdigit:]]{6}$' "$tmp/check.txt" || true
 if test "$result" = 0 && grep -qx 'XDRIVE STATUS Verified' "$tmp/check.txt"; then
     echo 'XDRIVE STATUS Verified'
+    grep -E '^XDRIVE (DSC_LMV_FUNCTION|QUALIFIER) [[:xdigit:]]{2}$' "$tmp/check.txt" || true
 elif test "$result" = 0 && grep -qx 'XDRIVE STATUS Diagnostic only' "$tmp/check.txt"; then
     echo 'XDRIVE STATUS Diagnostic only'
     echo 'Switching is blocked. Installation is for diagnostics only.'
@@ -117,6 +119,7 @@ else
     exit 2
 fi
 case "$1" in install|install-confirmed|update|update-confirmed) ;; *) exit 0 ;; esac
+echo "STEP inspect"
 if test -n "$(plugins_error)"; then
     echo 'NBT Plugins folder unavailable. Installation did not start. Check the HMI plugin directory.'
     exit 5
@@ -175,11 +178,14 @@ esac
 # Only the installer owns these two sibling paths. Keep the old directory
 # until the staged files also pass verification at their final location.
 rm -rf "$stage"
+echo "STEP stage"
 mkdir "$stage"
 trap 'rm -rf "$stage" "$tmp"' EXIT
 cp -p $files "$stage/"
+echo "STEP verify"
 verify "$stage" || exit 5
 # Finish the short rename sequence even if the SSH session goes away.
+echo 'STEP commit'
 trap '' HUP INT TERM
 if test -d "$plugin"; then mv "$plugin" "$previous"; fi
 if mv "$stage" "$plugin" && verify "$plugin"; then

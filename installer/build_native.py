@@ -23,8 +23,9 @@ def repack(data, replace):
 
 def resource(name,data):
     ru=name=="ru.txt"
-    text=data.decode('utf8').replace('v0.2.0','v0.2.1')
+    text=data.decode('utf8')
     lines={int(k):v for k,v in (line.split("=",1) for line in text.splitlines() if "=" in line)}
+    lines[16]="NBTxDrive "+Path("installer/version.txt").read_text().strip()
     lines[5]="Мотор работает, 0 км/ч" if ru else "Engine on, 0 km/h"
     lines[9]="Статус недоступен" if ru else "Status unavailable"
     lines[28]="Статус: Переключение…" if ru else "Status: Switching..."
@@ -45,6 +46,13 @@ def resource(name,data):
         ("MOST request failed","Сбой запроса MOST"),
         ("No command ACK","Нет ответа на команду"),
         ("State unconfirmed","Статус не подтверждён"),
+        ("Stop the vehicle","Остановите автомобиль"),
+        ("Shift to Park","Переведите в P"),
+        ("Park status unknown","Положение P неизвестно"),
+        ("Readings expired","Данные устарели"),
+        ("LMV state unknown","Статус LMV неизвестен"),
+        ("DSC state unknown","Статус DSC неизвестен"),
+        ("xDrive already OFF","xDrive уже выключен"),
     ]
     for key,pair in enumerate(messages,29):
         lines[key]=pair[int(ru)]

@@ -46,7 +46,25 @@ int main() {
     assert(switchAllowed(true,true,1,true,true,true,f,l,rpm,speed));
     assert(switchAllowed(true,true,1,true,true,true,f,l,{0x41,0x0C,0,0},speed));
     assert(!switchAllowed(false,true,1,true,true,true,f,l,rpm,speed));
+    std::vector<uint8_t> gear{0x62,0xDA,0x27,0,2,0,0,0,0};
+    for (int i=2;i<=4;i++) {
+        gear[4]=i;
+        assert(blockedMessage(false,-1,true,false,true,gear,f,l,rpm,speed)==42);
+    }
+    assert(blockedMessage(false,-1,true,false,true,empty,f,l,rpm,speed)==43);
+    assert(blockedMessage(false,-1,true,false,true,gear,f,l,rpm,{0x41,0x0D,3})==41);
+    assert(blockedMessage(false,-1,true,true,true,gear,f,l,rpm,empty)==35);
+    assert(blockedMessage(false,-1,true,true,true,gear,f,l,empty,speed)==34);
+    assert(blockedMessage(false,-1,true,true,true,gear,f,l,{0x41,0x0C,0,0},speed)==26);
+    assert(blockedMessage(true,0,true,true,true,gear,f,l,empty,speed)==23);
+    assert(blockedMessage(true,-1,true,true,true,gear,f,l,empty,speed)==24);
+    assert(blockedMessage(false,-1,true,true,false,gear,f,l,rpm,speed)==44);
+    assert(blockedMessage(false,-1,true,true,true,gear,f,empty,rpm,speed)==45);
+    assert(blockedMessage(false,-1,true,true,true,gear,empty,l,rpm,speed)==46);
+    assert(blockedMessage(false,-1,true,true,true,gear,f,l,rpm,speed)==47);
     PollDiagnostic diag;
+    diag.observe("XDRIVE BLOCK_REASON 42");
+    assert(diag.display(12,"blocked")==42);
     diag.observe("TRACE ecu=19 service=22 id=4002 elapsed_ms=1200 result=timeout pending=0");
     assert(diag.display(12,"blocked")==31);
     assert(diag.display(14,"accepted")==14);

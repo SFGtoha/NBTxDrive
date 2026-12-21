@@ -3,6 +3,8 @@ import os
 import tempfile
 from pathlib import Path
 import ctypes
+import sys
+import locale
 import json
 import re
 import socket
@@ -13,6 +15,8 @@ import paramiko
 
 
 def russian():
+    if sys.platform == "darwin":
+        return (locale.getlocale()[0] or "").lower().startswith("ru")
     try:
         return (ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3ff) == 0x19
     except (AttributeError, OSError):
@@ -57,8 +61,14 @@ def detect_ssh(host):
     raise ConnectionRefusedError("22/31")
 
 
+def app_data():
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "NBTxDrive"
+    return Path(os.environ["LOCALAPPDATA"]) / "NBTxDrive"
+
+
 def endpoint_file():
-    return Path(os.environ["LOCALAPPDATA"]) / "NBTxDrive" / "connection.json"
+    return app_data() / "connection.json"
 
 
 def valid_host(host):
@@ -69,20 +79,23 @@ def last_endpoint():
     try:
         data = json.loads(endpoint_file().read_text(encoding="utf8"))
         if valid_host(data["host"]):
-            return data["host"], parse_ssh_port(str(data["port"]))
+            port = parse_ssh_port(str(data["port"]))
+            # Older versions recorded only the resolved port.
+            auto = data.get("auto", port in (22, 31))
+            return data["host"], None if auto else port
     except (OSError, KeyError, TypeError, ValueError):
         pass
-    return "169.254.199.99", DEFAULT_SSH_PORT
+    return "169.254.199.99", None
 
 
-def remember_endpoint(host, port):
+def remember_endpoint(host, port, auto=False):
     if not valid_host(host):
         return False
     try:
         path = endpoint_file()
         path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as f:
-            json.dump({"host": host, "port": parse_ssh_port(str(port))}, f)
+            json.dump({"host": host, "auto": auto, "port": parse_ssh_port(str(port))}, f)
         try:
             os.replace(f.name, path)
         finally:
@@ -171,8 +184,8 @@ def diagnosis(error, stage, port=DEFAULT_SSH_PORT):
         return tr("NBT key changed. Connection blocked. Verify the car and address. See README before resetting trust.",
                   "Ключ NBT изменился. Подключение заблокировано. Проверьте автомобиль и адрес. См. инструкцию в README.")
     if isinstance(error, HostStoreError):
-        return tr("Cannot access saved NBT keys. Check permissions in LocalAppData.",
-                  "Нет доступа к ключам NBT. Проверьте права в LocalAppData.")
+        return tr("Cannot access saved NBT keys. Check application folder permissions.",
+                  "Нет доступа к ключам NBT. Проверьте права на папку приложения.")
     if stage == "remote":
         return tr("NBT command failed or the session ended. Check iDrive and reconnect before retrying.",
                   "Ошибка команды NBT или сеанс прерван. Проверьте iDrive и повторно подключитесь.")
@@ -231,3 +244,23 @@ def display_reply(text):
     for prefix, label in (("MISSING", "Отсутствует"), ("DIFF", "Отличается"), ("PERMISSIONS", "Нет прав на запуск")):
         text = text.replace(prefix + ": ", label + ": ")
     return "\n".join(translations.get(line, line) for line in text.splitlines())
+
+def drive_state(text):
+    """Last readout from the same check, never infer state from Verified alone."""
+    def byte(name):
+        values = re.findall(r"^XDRIVE " + name + r" ([0-9A-Fa-f]{2})$", text, re.M)
+        return values[0].upper() if len(values) == 1 else "--"
+
+    text = text.replace("\r", "")
+    function, qualifier = byte("DSC_LMV_FUNCTION"), byte("QUALIFIER")
+    state = tr("Unknown", "Статус не определён")
+    if "XDRIVE STATUS Verified" in text.splitlines():
+        if function == "01" and qualifier == "20":
+            state = "ON"
+        elif function == "00" and qualifier in ("28", "70", "E8"):
+            state = "OFF"
+        elif function == "00" and qualifier == "E0":
+            state = tr("Standby", "Ожидание")
+        elif qualifier == "60" and function != "--":
+            state = tr("Fallback", "Резервный режим")
+    return f"xDrive · {state}  (DSC/LMV {function}/{qualifier})"

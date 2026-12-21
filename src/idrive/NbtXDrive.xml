@@ -39,7 +39,7 @@
         <components>
           <checkbox id="31" action="36" model="37" textModel="27" text="Check selector in Park"/>
           <label id="32" model="28" text="About"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
-          <label id="33" model="22" text="NBTxDrive v0.2.1"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
+          <label id="33" model="22" text="NBTxDrive v0.2.2"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <label id="34" model="29" text="© 2026 notna_ninixus"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
           <label id="35" model="30" text="github.com/SFGtoha/NBTxDrive"><properties><property id="1" value="false"/><property id="2" value="false"/></properties></label>
         </components>

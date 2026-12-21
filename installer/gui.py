@@ -1,7 +1,8 @@
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from support import detect_ssh, last_endpoint, remember_endpoint, port_choice, plugin_problem
 import hashlib
-import os
+from datetime import datetime
+from support import app_data, drive_state
 import io
 import queue
 import re
@@ -58,7 +59,7 @@ def payload():
 class TrustHost(paramiko.MissingHostKeyPolicy):
     """Trust on first use, pinned per Windows user and NBT address."""
     def __init__(self, directory=None):
-        self.directory = directory or Path(os.environ["LOCALAPPDATA"]) / "NBTxDrive" / "hosts"
+        self.directory = directory or app_data() / "hosts"
 
     def missing_host_key(self, client, hostname, key):
         digest = hashlib.sha256(key.asbytes()).hexdigest()
@@ -81,6 +82,34 @@ def log_header(plugin):
     return f"NBTxDrive installer={VERSION} plugin_on_disk={plugin} exported_utc={stamp}\n"
 
 
+def log_filename(now=None):
+    return (now or datetime.now()).strftime("NBTxDrive_%Y-%m-%d_%H-%M-%S.log")
+
+
+STEPS = {
+    "start": (5, tr("Checking connection", "Проверка связи")),
+    "send": (20, tr("Uploading files", "Передача файлов")),
+    "identify": (40, tr("Checking compatibility", "Проверка совместимости")),
+    "inspect": (55, tr("Checking installation", "Проверка установки")),
+    "stage": (65, tr("Preparing files", "Подготовка файлов")),
+    "verify": (80, tr("Verifying files", "Проверка файлов")),
+    "commit": (90, tr("Installing and verifying", "Установка и итоговая проверка")),
+    "cancel": (0, tr("Cancelled", "Отменено")),
+    "complete": (100, tr("Files verified", "Файлы проверены")),
+}
+
+
+def installation_output(stream):
+    lines = []
+    for line in stream:
+        key = line.decode("utf8", "replace").strip().split()
+        if len(key) == 2 and key[0] == "STEP" and key[1] in STEPS:
+            events.put(("progress", key[1]))
+        else:
+            lines.append(line)
+    return b"".join(lines)
+
+
 def remote(client, action, expected=""):
     script = (ROOT / "remote.sh").read_text(encoding="ascii")
     with client.get_transport().open_session(timeout=15) as channel:
@@ -89,6 +118,9 @@ def remote(client, action, expected=""):
         command = f"sh -c {shlex.quote(script)} nbt-xdrive {action}"
         if action in ("update", "update-confirmed"):
             command += " " + shlex.quote(expected)
+        installing = action.startswith(("install", "update"))
+        if installing:
+            events.put(("progress", "send"))
         channel.exec_command(command)
         if action in ("check", "verify", "install", "install-confirmed", "update", "update-confirmed"):
             channel.sendall(payload())
@@ -99,7 +131,7 @@ def remote(client, action, expected=""):
             channel.sendall((ROOT / "reboot" / "nbt_reset").read_bytes())
         channel.shutdown_write()
         with channel.makefile("rb") as stream:
-            text = stream.read().decode("utf-8", "replace")
+            text = (installation_output(stream) if installing else stream.read()).decode("utf-8", "replace")
         return channel.recv_exit_status(), text
 
 
@@ -129,7 +161,7 @@ def show_update(tag, error):
     update_button.configure(state="normal")
     if error or not tag:
         latest.set(tr("GitHub unavailable", "Нет данных GitHub"))
-        log(error or tr("No Windows releases found.", "Релизы для Windows не найдены."))
+        log(error or tr("No releases found.", "Релизы не найдены."))
         return
     release_tag.set(tag)
     latest.set(f"GitHub  {tag}")
@@ -152,20 +184,66 @@ def compare_plugin():
             log(tr("A newer plugin is available: ", "Доступно обновление плагина: ") + tag)
 
 
-def work(action, host, password, port=DEFAULT_SSH_PORT):
-    stage = "connect"
-    try:
-        with ExitStack() as stack, paramiko.SSHClient() as client:
-            client.set_missing_host_key_policy(TrustHost())
-            sock = None
-            if port is None:
+class SSHSession:
+    def __init__(self):
+        self.resources = ExitStack()
+        self.client = None
+        self.key = None
+
+    def close(self, *_):
+        self.client = self.key = None
+        self.resources.close()
+
+    def connected_port(self):
+        client = self.client
+        transport = client.get_transport() if client else None
+        if transport and transport.is_active() and transport.is_authenticated():
+            return self.port
+        return None
+
+    def acquire(self, host, password, choice):
+        if self.client is not None and self.key == (host, choice):
+            transport = self.client.get_transport()
+            if transport and transport.is_active() and transport.is_authenticated():
+                events.put(("log", tr(f"Using SSH session on port {self.port}.",
+                                      f"Используется SSH-сессия на порту {self.port}.")))
+                return self.client
+        self.close()
+        with ExitStack() as stack:
+            sock, port = None, choice
+            if choice is None:
                 port, sock = detect_ssh(host)
                 stack.callback(sock.close)
+            client = stack.enter_context(paramiko.SSHClient())
+            client.set_missing_host_key_policy(TrustHost())
             client.connect(host, port=port, sock=sock, username="root", password=password, look_for_keys=False,
                            allow_agent=False, timeout=10, banner_timeout=15, auth_timeout=15)
+            client.get_transport().set_keepalive(15)
+            self.port = port
+            self.client, self.key = client, (host, choice)
+            self.resources = stack.pop_all()
+        events.put(("endpoint", host, port, choice is None))
+        events.put(("log", tr(f"SSH port {port}. Login successful.", f"SSH, порт {port}. Вход выполнен.")))
+        return client
+
+    @contextmanager
+    def use(self, host, password, choice, disconnect):
+        try:
+            yield self.acquire(host, password, choice)
+        except Exception:
+            self.close()
+            raise
+        finally:
+            if disconnect:
+                self.close()
+
+
+def work(action, host, password, port=DEFAULT_SSH_PORT, session=None):
+    stage = "connect"
+    try:
+        pool = session or SSHSession()
+        with pool.use(host, password, port, session is None or action == "reboot") as client:
             stage = "remote"
-            events.put(("endpoint", host, port))
-            events.put(("log", tr(f"SSH port {port}. Login successful.", f"SSH, порт {port}. Вход выполнен.")))
             operation, expected = action, ""
             if action == "logs":
                 version_rc, version_text = remote(client, "version")
@@ -192,6 +270,7 @@ def work(action, host, password, port=DEFAULT_SSH_PORT):
                     question = tr("Restore xDrive ON and verify the status first. Replace the installed files if they differ?",
                                   "Сначала верните xDrive ON и проверьте статус. Заменить установленные файлы, если они отличаются?")
                     if not ask("replace", f"{current} → {VERSION}\n\n{question}"):
+                        events.put(("progress", "cancel"))
                         events.put(("log", tr("Update cancelled.", "Обновление отменено.")))
                         return
                     operation = "update"
@@ -207,6 +286,7 @@ def work(action, host, password, port=DEFAULT_SSH_PORT):
                 events.put(("log", display_reply(text)))
                 if not ask("confirm", tr("Diagnostic only. Switching is blocked. Type I CONFIRM to install for diagnostics, or cancel.",
                                          "Только диагностика. Переключение заблокировано. Для установки введите I CONFIRM или отмените действие.")):
+                    events.put(("progress", "cancel"))
                     events.put(("log", tr("Installation cancelled.", "Установка отменена.")))
                     return
                 code, text = remote(client, operation + "-confirmed", expected)
@@ -215,6 +295,8 @@ def work(action, host, password, port=DEFAULT_SSH_PORT):
                 events.put(("log", text if action == "logs" else display_reply(text)))
             if code or not text:
                 events.put(("log", tr("NBT exit code: ", "Код завершения NBT: ") + str(code)))
+            if code == 0 and action == "install":
+                events.put(("progress", "complete"))
             if code == 0 and action in ("install", "uninstall"):
                 events.put(("installed", VERSION if action == "install" else installed_version("ABSENT")))
             if action == "logs" and code == 0:
@@ -230,6 +312,52 @@ def work(action, host, password, port=DEFAULT_SSH_PORT):
         events.put(("done",))
 
 
+def setup_copy(widget):
+    def select_all():
+        widget.tag_add("sel", "1.0", "end-1c")
+        return "break"
+
+    def copy(full=False):
+        if full or widget.tag_ranges("sel"):
+            text = widget.get("1.0", "end-1c") if full else widget.get("sel.first", "sel.last")
+            widget.clipboard_clear()
+            widget.clipboard_append(text)
+        return "break"
+
+    def control(event):
+        # Windows virtual keys stay the same with a Russian keyboard layout.
+        if event.keycode == 67:
+            return copy()
+        if event.keycode == 65:
+            return select_all()
+
+    menu = tk.Menu(widget, tearoff=False)
+    menu.add_command(label=tr("Copy", "Копировать"), accelerator="Cmd+C" if sys.platform == "darwin" else "Ctrl+C", command=copy)
+    menu.add_command(label=tr("Copy all", "Копировать всё"), command=lambda: copy(True))
+    menu.add_command(label=tr("Select all", "Выделить всё"), accelerator="Cmd+A" if sys.platform == "darwin" else "Ctrl+A", command=select_all)
+
+    def popup(event):
+        menu.entryconfigure(0, state="normal" if widget.tag_ranges("sel") else "disabled")
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+        return "break"
+
+    widget.bind("<Button-1>", lambda e: widget.focus_set(), add=True)
+    if sys.platform != "darwin":
+        widget.bind("<Control-KeyPress>", control)
+    widget.bind("<<Copy>>", lambda e: copy())
+    widget.bind("<Control-Insert>", lambda e: copy())
+    widget.bind("<Button-3>", popup)
+    if sys.platform == "darwin":
+        widget.bind("<Command-c>", lambda e: copy())
+        widget.bind("<Command-a>", lambda e: select_all())
+        widget.bind("<Button-2>", popup)
+        widget.bind("<Control-Button-1>", popup)
+    return menu
+
+
 def log(text):
     output.configure(state="normal")
     output.insert("end", text.rstrip() + "\n")
@@ -237,7 +365,24 @@ def log(text):
     output.configure(state="disabled")
 
 
+def refresh_link():
+    port = session.connected_port()
+    color = "#168345" if port else "#c43a32"
+    dot.itemconfigure(lamp, fill=color)
+    link.set((tr("Connected", "Подключено") + f" · SSH {port}") if port else tr("Disconnected", "Нет связи"))
+    if not port:
+        snapshot.set("xDrive · —")
+    window.after(400, refresh_link)
+
+
+def set_stage(key):
+    value, label = STEPS.get(key, (0, ""))
+    progress.configure(value=value)
+    phase.set(label)
+
+
 def clear_result(*_):
+    snapshot.set("xDrive · —")
     report_link.set("")
     installed.set("—")
     status.set(tr("Run Check compatibility first.", "Проверьте совместимость."))
@@ -272,6 +417,7 @@ def start(action):
         clear_result()
     if action in ("check", "install"):
         status.set(tr("Checking…", "Проверка…"))
+    set_stage("start" if action == "install" else "")
     password.configure(state="disabled")
     host.configure(state="disabled")
     ssh_port.configure(state="disabled")
@@ -280,8 +426,8 @@ def start(action):
         button.configure(state="disabled")
     label = port or "Auto (22/31)"
     endpoint = f"[{address}]:{label}" if ":" in address else f"{address}:{label}"
-    log(tr("Connecting to ", "Подключение к ") + endpoint + "…")
-    threading.Thread(target=work, args=(action, address, password.get(), port), daemon=True).start()
+    log("NBT " + endpoint + "…")
+    threading.Thread(target=work, args=(action, address, password.get(), port, session), daemon=True).start()
 
 
 def poll():
@@ -290,6 +436,8 @@ def poll():
             kind, *args = events.get_nowait()
             if kind == "log":
                 log(args[0])
+            elif kind == "progress":
+                set_stage(args[0])
             elif kind == "endpoint":
                 if not remember_endpoint(*args):
                     log(tr("Could not save address and port.", "Не удалось сохранить адрес и порт."))
@@ -299,7 +447,7 @@ def poll():
                 installed.set(args[0])
                 compare_plugin()
             elif kind == "save":
-                path = filedialog.asksaveasfilename(parent=window, initialfile="NBTxDrive.log", defaultextension=".log")
+                path = filedialog.asksaveasfilename(parent=window, initialfile=log_filename(), defaultextension=".log")
                 if path:
                     try:
                         Path(path).write_text(args[0], encoding="utf-8")
@@ -321,11 +469,15 @@ def poll():
                     status.set(tr(match[1], {"Verified": "Совместимость подтверждена",
                                              "Diagnostic only": "Только диагностика",
                                              "Identification failed": "Блоки не определены"}[match[1]]))
+                    snapshot.set(drive_state(text) + datetime.now().strftime(" · %H:%M:%S"))
                     report_link.set(report_url(text))
                 else:
                     clear_result()
                     status.set(tr("Check failed. See log.", "Ошибка проверки. См. журнал."))
             elif kind == "done":
+                if 0 < float(progress["value"]) < 100:
+                    set_stage("")
+                    phase.set(tr("Installation incomplete. See log.", "Установка не завершена. См. журнал."))
                 if status.get() == tr("Checking…", "Проверка…"):
                     status.set(tr("Check failed. See log.", "Ошибка проверки. См. журнал."))
                 password.configure(state="normal")
@@ -359,7 +511,14 @@ if __name__ == "__main__":
     latest = tk.StringVar(value="GitHub  —")
     frame = ttk.Frame(window, padding=18)
     frame.pack(fill="both", expand=True)
-    ttk.Label(frame, text="NBTxDrive", font=("Segoe UI", 22, "bold")).pack(anchor="w")
+    header = ttk.Frame(frame)
+    header.pack(fill="x")
+    ttk.Label(header, text="NBTxDrive", font=("TkDefaultFont", 20, "bold")).pack(side="left")
+    link = tk.StringVar()
+    ttk.Label(header, textvariable=link).pack(side="right")
+    dot = tk.Canvas(header, width=16, height=16, highlightthickness=0, borderwidth=0)
+    lamp = dot.create_oval(3, 3, 13, 13, outline="")
+    dot.pack(side="right", padx=5)
     versions = ttk.Frame(frame)
     versions.pack(fill="x", pady=(6, 0))
     ttk.Label(versions, text=tr("Installer  ", "Установщик  ") + VERSION).pack(side="left")
@@ -378,9 +537,12 @@ if __name__ == "__main__":
     host = ttk.Entry(fields)
     saved_host, saved_port = last_endpoint()
     host.insert(0, saved_host)
-    password = ttk.Entry(fields, show="•")
-    port_var = tk.StringVar(value=str(saved_port))
-    ssh_port = ttk.Combobox(fields, textvariable=port_var, values=("22", "31", tr("Auto", "Авто")), width=8)
+    session = SSHSession()
+    password_var = tk.StringVar()
+    password_var.trace_add("write", session.close)
+    password = ttk.Entry(fields, show="•", textvariable=password_var)
+    port_var = tk.StringVar(value=tr("Auto", "Авто") if saved_port is None else str(saved_port))
+    ssh_port = ttk.Combobox(fields, textvariable=port_var, values=(tr("Auto", "Авто"), "22", "31"), width=8)
     host.grid(row=0, column=1, sticky="ew", padx=(12, 0))
     password.grid(row=1, column=1, sticky="ew", padx=(12, 0))
     ssh_port.grid(row=2, column=1, sticky="w", padx=(12, 0))
@@ -405,8 +567,18 @@ if __name__ == "__main__":
     ttk.Label(results, textvariable=status, font=("Segoe UI", 10, "bold")).pack(side="left")
     report_button = ttk.Button(results, text=tr("Request compatibility", "Запросить совместимость"), command=request_compatibility)
     report_button.pack(side="right")
+    snapshot = tk.StringVar()
+    strip = ttk.Frame(frame)
+    strip.pack(fill="x", pady=(6, 0))
+    ttk.Label(strip, textvariable=snapshot).pack(side="left")
+    phase = tk.StringVar()
+    progress = ttk.Progressbar(strip, length=135, maximum=100, mode="determinate")
+    progress.pack(side="right")
+    ttk.Label(strip, textvariable=phase).pack(side="right", padx=8)
     address_var = tk.StringVar(value=host.get())
     host.configure(textvariable=address_var)
+    address_var.trace_add("write", session.close)
+    port_var.trace_add("write", session.close)
     address_var.trace_add("write", clear_result)
     port_var.trace_add("write", clear_result)
     clear_result()
@@ -415,6 +587,7 @@ if __name__ == "__main__":
     scrollbar = ttk.Scrollbar(journal, orient="vertical")
     output = tk.Text(journal, height=10, wrap="word", state="disabled",
                      font=("Consolas", 10), yscrollcommand=scrollbar.set)
+    setup_copy(output)
     scrollbar.configure(command=output.yview)
     scrollbar.pack(side="right", fill="y")
     output.pack(side="left", fill="both", expand=True)
@@ -422,5 +595,9 @@ if __name__ == "__main__":
            "Подключите ENET и введите пароль root от NBT. На NBT должен быть включён SSH."))
     window.update_idletasks()
     window.minsize(max(window.winfo_reqwidth(), int(window.winfo_fpixels("8.5i"))), window.winfo_reqheight())
+    refresh_link()
     window.after(60, poll)
-    window.mainloop()
+    try:
+        window.mainloop()
+    finally:
+        session.close()

@@ -5,14 +5,18 @@
 
 // Only affects the displayed result. Eligibility is computed separately.
 struct PollDiagnostic {
-    unsigned error;
+    unsigned error, reason;
     bool rejected;
-    PollDiagnostic():error(0),rejected(false) {}
+    PollDiagnostic():error(0),reason(0),rejected(false) {}
     void observe(const char* line) {
         if (strstr(line,"no MOST diagnostic tunnel") || strstr(line,"TRACE MOST start failed")) {
             error=29;
             return;
         }
+        unsigned code;
+        if (sscanf(line,"XDRIVE BLOCK_REASON %u",&code)==1 &&
+            (code==23 || code==24 || code==26 || code==34 || code==35 || (code>=41 && code<=47)))
+            reason=code;
         unsigned ecu,service,id;
         if (sscanf(line,"TRACE ecu=%x service=%x id=%x",&ecu,&service,&id)!=3) return;
         if (strstr(line," result=reply ")) return;
@@ -33,6 +37,7 @@ struct PollDiagnostic {
         if (rejected) return 36;
         if (!strcmp(action,"no-ack")) return 39;
         if (!strcmp(action,"unconfirmed")) return 40;
+        if (reason && !strcmp(action,"blocked")) return error ? error : reason;
         if (error && (mode==9 || mode==12 || mode==13 || mode==17 || mode==24))
             return error;
         return mode;

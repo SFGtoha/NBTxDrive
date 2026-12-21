@@ -31,7 +31,7 @@ class Transaction(unittest.TestCase):
             for item in src:
                 data = src.extractfile(item).read()
                 if item.name.endswith("/nbt_xdrive_check"):
-                    data = b'#!/bin/sh\necho "XDRIVE STATUS $STATUS"\n'
+                    data = b'#!/bin/sh\necho "XDRIVE STATUS $STATUS"\necho "XDRIVE DSC_LMV_FUNCTION 01"\necho "XDRIVE QUALIFIER 20"\n'
                 # MSYS recognises shebangs as executable but not QNX ELF images.
                 if item.name.endswith(("/libNbtXDrive.so", "/nbt_xdrive_switch")):
                     data = b"#!/bin/sh\nexit 99\n"
@@ -53,7 +53,11 @@ class Transaction(unittest.TestCase):
 
     def test_install_update_repair(self):
         self.invoke("verify", 5)
-        self.invoke("install")
+        self.assertIn("ON", gui.drive_state(self.invoke("check").decode()))
+        with patch.object(gui, "events", queue.Queue(), create=True):
+            result = gui.installation_output(io.BytesIO(self.invoke("install")))
+            self.assertNotIn(b"STEP ", result)
+            self.assertEqual([x[1] for x in gui.events.queue], ["identify","inspect","stage","verify","commit"])
         self.invoke("verify")
         self.assertIn(b"Already installed", self.invoke("update"))
         xml = self.plugin / "NbtXDrive.xml"
@@ -142,3 +146,17 @@ class UpdateGUI(unittest.TestCase):
                 self.assertEqual([call.args[1] for call in remote.call_args_list], expected)
                 if len(expected) == 2:
                     self.assertEqual(remote.call_args.args[2], version)
+
+    def test_drive_status(self):
+        for pair, result in [("01/20", "ON"), ("00/28", "OFF"), ("00/70", "OFF"), ("00/E8", "OFF"),
+                             ("01/E0", "Unknown"), ("00/E0", "Standby"), ("00/60", "Fallback")]:
+            f, q = pair.split("/")
+            raw = f"XDRIVE STATUS Verified\nXDRIVE DSC_LMV_FUNCTION {f}\nXDRIVE QUALIFIER {q}\n"
+            with patch("support.RU",False):
+                self.assertIn(result, gui.drive_state(raw))
+                self.assertIn("Unknown", gui.drive_state(raw.replace("Verified", "Diagnostic only")))
+                self.assertIn("Unknown", gui.drive_state(raw.split("XDRIVE QUALIFIER")[0]))
+                self.assertIn("Unknown", gui.drive_state(raw + raw))
+
+    def test_timestamp(self):
+        self.assertEqual(gui.log_filename(gui.datetime(2026,1,2,3,4,5)), "NBTxDrive_2026-01-02_03-04-05.log")
