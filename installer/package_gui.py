@@ -10,7 +10,7 @@ installer = Path(__file__).resolve().parent
 repo = installer.parent
 version = sys.argv[1]
 if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-beta(?:\.\d+)?)?", version):
-    raise SystemExit("Expected a version such as v0.1.3-beta")
+    raise SystemExit("Expected vMAJOR.MINOR.PATCH with an optional beta suffix")
 
 if version != (installer / "version.txt").read_text().strip():
     raise SystemExit("Package version must match installer/version.txt")
@@ -20,12 +20,14 @@ import shutil
 import subprocess
 import tempfile
 
+subprocess.run([sys.executable, repo / "tools/compatibility.py", "--check"], check=True)
+
 mac = sys.platform == "darwin"
 target = "macos-" + platform.machine() if mac else "windows"
 archive = dist / f"NBTxDrive-{version}-{target}.zip"
 app = "NBTxDrive.app" if mac else "NBTxDrive-Installer-GUI.exe"
 files = {"Docs/" + name: repo / name for name in (
-    "README.md", "README.ru.md", "COMPATIBILITY.md",
+    "README.md", "README.ru.md", "COMPATIBILITY.md", "VEHICLES.csv",
 )}
 for name in ("NOTICE.md", "LICENSE", "LICENSE.NBT-AAD.md", "LICENSE.iDriveDeck"):
     files["Docs/Licenses/" + name] = repo / name

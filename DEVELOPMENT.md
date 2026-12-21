@@ -25,3 +25,17 @@ A change to the QNX plugin requires rebuilding the embedded payload before the d
 The GUI adds `installer/nbt_compare` to the temporary upload only. Rebuild it with `qcc -Vgcc_ntox86 -Os -Wall -Wextra -s -o installer/nbt_compare installer/compare.c` using QNX 6.5. Run `python -m unittest discover -s installer` with Git for Windows installed. The transaction tests use Git Bash and temporary directories with simulated QNX programs. Verify the native comparison helper, update and recovery on NBT separately.
 
 The older console installer can be built with `installer/legacy/build.ps1`. It shares the payload and remote script with the GUI.
+
+## Maintaining the compatibility matrix
+
+Keep one row per vehicle in [VEHICLES.csv](VEHICLES.csv). Check existing reports before adding a row. A new log, release or follow-up for the same car updates that row. Use distinct stable IDs for different cars in one issue. For private feedback use an anonymous ID such as `private-f10-02` and leave the source empty. Never record names, VINs, credentials or private messages. Keep unknown fields blank and use `Unknown` for an unconfirmed chassis. Record the NBT version as reported.
+
+| Evidence | Counted as |
+| --- | --- |
+| `pending` | Contact or connection only, no usable diagnostic data or operating result |
+| `owner` | Owner reports operation without a log |
+| `read` | Diagnostic readout without logs of both commands |
+| `cycle` | Logs show both OFF and ON accepted, including pasted diagnostic output |
+| `developer` | Reference vehicle, excluded from owner counts |
+
+Preserve any limitations in the notes, including discrepancies between command results and actual behavior. Run `python tools/compatibility.py` from the repository root after changing the register or the verified profiles. Review the short bilingual test notes separately. Run `python tools/compatibility.py --check` to validate the generated section. Packaging runs this check too. Only the verified array in the plugin source controls compatibility.

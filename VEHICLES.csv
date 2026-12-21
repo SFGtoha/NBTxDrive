@@ -1,0 +1,16 @@
+id,chassis,model,year,nbt,dsc,lmv,egs,eme,evidence,source,notes
+f15-dev,F15,X5,2014,NBT_M15392A,0F1BD0,0F1480,0F14B0,,developer,,Stationary and closed-course tests. Rear-drive behavior in OFF. Returned to 01/20 in ON.
+gh5,F15,X5 30d,2016,NBT_L15325B,0F1BD0,0F1480,0F14B8,,read,https://github.com/SFGtoha/NBTxDrive/issues/5#issuecomment-7871133754,Park snapshot. Owner later confirmed operation without separate switching logs.
+gh8,F15,X5 40e,2016,,0F1BD0,0F1480,0F1F20,0F1DE0,read,https://github.com/SFGtoha/NBTxDrive/issues/8#issuecomment-7881520635,Three READY snapshots. Owner confirmed both modes.
+gh9-x5,F15,X5,2016,,0F18D0,0F1480,0F14B8,,owner,https://github.com/SFGtoha/NBTxDrive/issues/9,Owner reports switching and DSC warning. Reported DSC ID needs confirmation.
+gh4,F25,X3,2013,SWFL 003.009.004,0F1620,0F1480,0F14B0,,cycle,https://github.com/SFGtoha/NBTxDrive/issues/4,Stationary cycle and owner-confirmed test on a closed lot.
+private-f10-01,F10,535i,2012,,,,,,owner,,Private report. Installation and operation confirmed without ECU IDs.
+gh7,F10,5 Series,2013,,0F1BD0,0F1480,0F14B0,,owner,https://github.com/SFGtoha/NBTxDrive/issues/7#issuecomment-7871070252,Owner reports operation. IDs self-reported.
+gh12,F10,535i,2013,,0F1BD0,0F1480,,,pending,https://github.com/SFGtoha/NBTxDrive/issues/12,Connection only. Awaiting EGS ID and log.
+gh9-535d,F11,535d,2013,NBT_O16255A,,,,,owner,https://github.com/SFGtoha/NBTxDrive/issues/9#issuecomment-7892520126,Owner reports warning in OFF clearing in ON. Awaiting log.
+gh11,F11,530d,2015-09,NBT_O16255A,0F1BD0,0F1480,0F14B0,,cycle,https://github.com/SFGtoha/NBTxDrive/issues/11#issuecomment-7916080244,v0.2.2 two stationary cycles 01/20 to 00/E8 and back. No driving test.
+gh10,F11,530d,2016,NBT_016255A,0F1BD0,0F1480,0F14B0,,read,https://github.com/SFGtoha/NBTxDrive/issues/10#issuecomment-7915822769,v0.2.1 Park 0 rpm 01/E0. Auto detected port 31. Switching only reported on a custom build. NBT spelling as supplied.
+gh2,Unknown,428i,2014,NBT_H14174A,0F1860,0F1480,0F14B0,,read,https://github.com/SFGtoha/NBTxDrive/issues/2#issuecomment-7870645609,00/60 at 0 rpm and 01/20 at 819 rpm in Park. Chassis unconfirmed.
+gh13,F32,428i,2014,NBT_L15184A,0F1860,0F1480,0F14B0,,cycle,https://github.com/SFGtoha/NBTxDrive/issues/13,v0.2.1 two cycles 01/20 to 00/28 and back in 1.04–1.06 s per command. Manual NBT restart. Owner confirmed both modes.
+private-f32-01,F32,4 Series,,,0F1860,0F1480,0F14B0,,cycle,,v0.2.0 00/28 to 01/20 and back. Owner confirmed disengagement with delays and one separate polling error.
+gh3,F34,3 Series GT N26,2015,,0F1860,0F1480,0F14B0,,cycle,https://github.com/SFGtoha/NBTxDrive/issues/3#issuecomment-7873303528,v0.2.0 stationary 01/20 to 00/28 and back. Owner could not confirm front axle disengagement.

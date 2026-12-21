@@ -1,18 +1,16 @@
 # NBTxDrive
 
-> [!WARNING]
-> **Updating from v0.1.3-beta.** The previous release could allow switching outside Park. Update to v0.2.2. [Details](COMPATIBILITY.md#gsb231).
+**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.3/NBTxDrive-v0.2.3-windows.zip>)** · [Инструкция на русском](README.ru.md)
 
-**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.2/NBTxDrive-v0.2.2-windows.zip>)** · [Инструкция на русском](README.ru.md)
+**[Download for Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.3/NBTxDrive-v0.2.3-windows.zip>)** · [All releases](https://github.com/SFGtoha/NBTxDrive/releases) · [Compatibility](COMPATIBILITY.md) · [Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
 
-**[Download for Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.2/NBTxDrive-v0.2.2-windows.zip>)** · [All releases](https://github.com/SFGtoha/NBTxDrive/releases) · [Compatibility](COMPATIBILITY.md) · [Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
-
-**[Mac · Apple Silicon](https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.2/NBTxDrive-v0.2.2-macos-arm64.zip)** · **[Mac · Intel](https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.2/NBTxDrive-v0.2.2-macos-x86_64.zip)**
+**[Mac · Apple Silicon](https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.3/NBTxDrive-v0.2.3-macos-arm64.zip)** · **[Mac · Intel](https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.3/NBTxDrive-v0.2.3-macos-x86_64.zip)**
 
 Extract the ZIP for your system. Run **NBTxDrive-Installer-GUI.exe** on Windows or open **NBTxDrive.app** on macOS. The Mac app is not notarized by Apple. Code → Download ZIP downloads the source code.
 
-NBTxDrive adds **Vehicle information → xDrive** to the original BMW NBT. Opening the menu checks the drive status. The plugin offers xDrive ON and OFF. Switching has been tested on the 2014 X5 F15 and 2013 X3 F25. See the [matrix](COMPATIBILITY.md) for other vehicles. **NBT EVO is unsupported.**
+NBTxDrive adds **Vehicle information → xDrive** to the original BMW NBT. Opening the menu checks the drive status. The plugin offers xDrive ON and OFF. [Owner reports](COMPATIBILITY.md) · [Supported ID combinations](COMPATIBILITY.md#profiles). **NBT EVO is unsupported.**
 
+> [!WARNING]
 > This plugin changes drivetrain behavior. The developer observed a stability warning with xDrive OFF and, once, a test-mode warning with a brief change in vehicle behavior. The cause remains unknown. You can check compatibility without installing or switching modes.
 
 ![Earlier NBTxDrive layout on a BMW X5 F15](images/f15-idrive-xdrive.png)
@@ -29,7 +27,7 @@ Wait for the switching result. If an ECU times out or the state is unconfirmed, 
 
 [Suggest an improvement](https://github.com/SFGtoha/NBTxDrive/issues/new?template=feature.yml)
 
-The installer uses Russian on Windows with a Russian display language and English otherwise. Confirmation phrases and exported NBT logs stay unchanged.
+The installer supports English and Russian. Confirmation phrases and exported NBT logs stay unchanged.
 
 - **Test connection** checks root access over SSH on the selected port and reads the version from the plugin XML without querying vehicle modules. A dash means no reading yet. An unknown version means the installer could not identify the installed version.
 - **Check for updates** queries public GitHub releases including betas. **Open release** opens the download page. Updates are manual. NBT access works offline.
@@ -54,14 +52,14 @@ After the check, click **Save logs** while parked in P. On the 40e, record the R
 ## Install and open the menu
 
 1. Click **Install / Update**. The installer checks the IDs again. Wait for `Installation verified. Restart iDrive.`
-2. Click **Reboot HU** and confirm. SSH disconnects while iDrive restarts.
+2. Choose **Yes** to restart now or **Later** to use **Reboot HU** when ready. The installer waits for SSH on the same port. If it times out, use **Test connection** once NBT has started.
 3. Open **Vehicle information → xDrive**. Wait for the first line to show the current status. Reopen the menu to refresh the status.
 
 ## BMW X5 xDrive40e (F15)
 
-Version 0.2.0 enables xDrive switching for the 40e profile in [report #8](https://github.com/SFGtoha/NBTxDrive/issues/8). Check all four IDs against the matrix. Switching requires **READY, zero speed and Park**. The Park check is mandatory. The petrol engine may be off. In READY the vehicle can move under electric power.
+Check all four IDs against the [40e profile](COMPATIBILITY.md#profiles). Switching requires **READY, zero speed and Park**. The Park check is mandatory. The petrol engine may be off. In READY the vehicle can move under electric power.
 
-The plugin reads READY from the EME when the menu opens and again before switching. An unavailable READY signal blocks switching. Reopen the menu to refresh the status. The public logs in #8 document READY readings. The menu check alone does not verify switching on your vehicle.
+The plugin reads READY from the EME when the menu opens and again before switching. An unavailable READY signal blocks switching. Reopen the menu to refresh the status.
 
 ## Park check on non-hybrid vehicles
 
@@ -74,11 +72,15 @@ In **Vehicle information → xDrive → Settings**, **Check selector in P** is e
 3. Click **Install / Update** and confirm the replacement. Compatibility is checked again. No uninstall is needed. Matching files are left untouched. Reinstalling the same version repairs missing or changed files. Recognised newer versions cannot be downgraded.
 4. Wait for verification to finish before rebooting. Keep power connected. The temporary previous directory is removed after successful verification. If disconnected, reconnect and verify files. For an unfinished update, retry **Install / Update** with the same package. If the warning persists, save the message and leave the plugin installed.
 
+## Installer history
+
+**Save logs** includes an `installer session` section with timings, file checks, restart responses and SSH errors. History stays in memory until you quit or use another address or port. To export installer history without contacting NBT, clear the password field and select **Save logs**.
+
 ## Troubleshooting and removal
 
-- **No EXE in the archive?** Download [the Windows ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.2/NBTxDrive-v0.2.2-windows.zip>) on your PC. The `.sha256` file is a [checksum](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.2/NBTxDrive-v0.2.2-windows.zip.sha256>).
+- **No EXE in the archive?** Download [the Windows ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.3/NBTxDrive-v0.2.3-windows.zip>) on your PC. The `.sha256` file is a [checksum](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.3/NBTxDrive-v0.2.3-windows.zip.sha256>).
 - **Connection failed?** Check the ENET connection, NBT address, SSH access and root password. Copy the exact error text for your report.
-- **Need logs?** Before rebooting, click **Save logs** and choose a file. The file includes available menu and switching logs plus a fresh read-only snapshot with raw DSC and LMV replies, engine RPM, vehicle speed, EGS selector data and DSC/LMV fault codes and status bytes. This works over SSH even before plugin installation. Enter the NBT software version manually in the compatibility report. `(missing)` means the file was unavailable. For installer errors, also copy the window output. Remove VIN, credentials and personal information before [submitting a report](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml).
-- **Remove the plugin?** Proceed only if the status is already **xDrive ON**. Click **Uninstall**, type `UNINSTALL`, then **Reboot HU**.
+- **Need logs?** Before rebooting, click **Save logs** and choose a file. The file includes available menu and switching logs plus a fresh read-only snapshot with raw DSC and LMV replies, engine RPM, vehicle speed, EGS selector data and DSC/LMV fault codes and status bytes. This works over SSH even before plugin installation. Enter the NBT software version manually in the compatibility report. `(missing)` means the file was unavailable. For installer errors, save the log before closing the window. Remove VIN, credentials and personal information before [submitting a report](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml).
+- **Remove the plugin?** Proceed only if the status is already **xDrive ON**. Click **Uninstall**, type `UNINSTALL`, then confirm the restart.
 
 [License](LICENSE) · [Credits and third-party notices](NOTICE.md)

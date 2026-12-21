@@ -1,7 +1,10 @@
 from contextlib import ExitStack, contextmanager
 from support import detect_ssh, last_endpoint, remember_endpoint, port_choice, plugin_problem
 import hashlib
-from datetime import datetime
+from collections import deque
+import time
+import socket
+from datetime import datetime, timezone
 from support import app_data, drive_state
 import io
 import queue
@@ -77,7 +80,6 @@ class TrustHost(paramiko.MissingHostKeyPolicy):
 
 
 def log_header(plugin):
-    from datetime import datetime, timezone
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
     return f"NBTxDrive installer={VERSION} plugin_on_disk={plugin} exported_utc={stamp}\n"
 
@@ -187,8 +189,47 @@ def compare_plugin():
 class SSHSession:
     def __init__(self):
         self.resources = ExitStack()
+        self.history = deque(maxlen=400)
+        self.destination = None
         self.client = None
         self.key = None
+
+    def record(self, message):
+        # Only structured events. Never store credentials, raw SSH errors or console output.
+        stamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+        self.history.append(f"{stamp} {message}")
+
+    def export(self, plugin, snapshot):
+        return (log_header(plugin) + "\n=== installer session ===\n" +
+                "\n".join(self.history) + "\n\n" + snapshot)
+
+    def call(self, client, operation, expected=""):
+        started = time.monotonic()
+        self.record(f"request={operation}")
+        try:
+            code, text = remote(client, operation, expected)
+        except Exception as error:
+            self.record(f"{operation} error={type(error).__name__} ms={elapsed(started)}")
+            raise
+        self.record(f"{operation} rc={code} ms={elapsed(started)}")
+        if operation == "version" and not code and installed_version(text).startswith("v"):
+            self.record("plugin=" + installed_version(text))
+        if operation != "logs":
+            for line in text.splitlines():
+                line = line.strip()
+                if re.fullmatch(
+                    r"(?:Installation verified\. Restart iDrive\.|Plugin removed\. Restart iDrive\."
+                    r"|Already installed\. All seven files match\.|All seven files match this installer\."
+                    r"|(?:MISSING|DIFF|PERMISSIONS): [\w.-]{1,80}|PLUGINS_[A-Z_]+|ABSENT|UNKNOWN"
+                    r"|XDRIVE STATUS (?:Verified|Diagnostic only|Identification failed)"
+                    r"|(?:->|<-) \(\d+\):(?: [0-9A-F]{2}){1,16}|reset accepted \(51 01\), rebooting"
+                    r"|reset refused: 7F 11 [0-9A-F]{2}|no reset sent \(-n\)|unexpected answer, \d+ bytes)", line):
+                    self.record(line)
+                elif line.startswith("no answer:"):
+                    self.record("reset=no_answer")
+                elif line.startswith("Installer busy."):
+                    self.record("installer=busy")
+        return code, text
 
     def close(self, *_):
         self.client = self.key = None
@@ -201,7 +242,7 @@ class SSHSession:
             return self.port
         return None
 
-    def acquire(self, host, password, choice):
+    def acquire(self, host, password, choice, fixed_port=None):
         if self.client is not None and self.key == (host, choice):
             transport = self.client.get_transport()
             if transport and transport.is_active() and transport.is_authenticated():
@@ -210,14 +251,15 @@ class SSHSession:
                 return self.client
         self.close()
         with ExitStack() as stack:
-            sock, port = None, choice
-            if choice is None:
+            sock, port = None, fixed_port or choice
+            if port is None:
                 port, sock = detect_ssh(host)
                 stack.callback(sock.close)
             client = stack.enter_context(paramiko.SSHClient())
             client.set_missing_host_key_policy(TrustHost())
             client.connect(host, port=port, sock=sock, username="root", password=password, look_for_keys=False,
-                           allow_agent=False, timeout=10, banner_timeout=15, auth_timeout=15)
+                           allow_agent=False, timeout=4 if fixed_port else 10,
+                           banner_timeout=5 if fixed_port else 15, auth_timeout=5 if fixed_port else 15)
             client.get_transport().set_keepalive(15)
             self.port = port
             self.client, self.key = client, (host, choice)
@@ -238,18 +280,115 @@ class SSHSession:
                 self.close()
 
 
+def elapsed(started):
+    return round((time.monotonic() - started) * 1000)
+
+
+def restart_status(pool, key, en, ru):
+    pool.record("reboot=" + key)
+    events.put(("phase", tr(en, ru)))
+    events.put(("log", tr(en, ru)))
+
+
+def restart(pool, client, host, password, choice):
+    port = pool.port
+    restart_status(pool, "requested", "Requesting NBT restart…", "Запрос перезапуска NBT…")
+    try:
+        code, reply = pool.call(client, "reboot")
+    except (EOFError, OSError, paramiko.SSHException):
+        # A reset can interrupt the channel before the helper returns.
+        code, reply = -1, ""
+    if reply:
+        events.put(("log", display_reply(reply)))
+    if "reset refused:" in reply or code not in (-1, 0, 3):
+        restart_status(pool, "failed", "Restart failed. See log.", "Ошибка перезапуска. См. журнал.")
+        pool.close()
+        return
+    accepted = "reset accepted (51 01)" in reply
+    if not accepted and code == 0:
+        restart_status(pool, "unknown_reply", "Unexpected restart reply.", "Неожиданный ответ на перезапуск.")
+        pool.close()
+        return
+    restart_status(pool, "accepted" if accepted else "unconfirmed",
+                   "Restart accepted. Waiting for disconnect…" if accepted else "No confirmation. Checking SSH…",
+                   "Перезапуск принят. Ждём отключения…" if accepted else "Нет подтверждения. Проверяем SSH…")
+    started = time.monotonic()
+    # Do not mistake the original SSH listener for a completed reboot.
+    while pool.connected_port():
+        if time.monotonic() - started >= 30:
+            restart_status(pool, "no_disconnect", "No disconnect observed. Check NBT.",
+                           "Отключение не замечено. Проверьте NBT.")
+            return
+        time.sleep(2)
+        try:
+            with socket.create_connection((host, port), timeout=2):
+                pass
+        except OSError:
+            break
+    pool.close()
+    pool.record(f"disconnect_ms={elapsed(started)}")
+    restart_status(pool, "waiting", "Waiting for SSH…", "Ожидание SSH…")
+    while time.monotonic() - started < 150:
+        seconds = elapsed(started) // 1000
+        events.put(("phase", tr(f"Waiting for SSH · {seconds} s", f"Ожидание SSH · {seconds} с")))
+        time.sleep(3)
+        try:
+            pool.acquire(host, password, choice, fixed_port=port)
+        except (HostChanged, HostStoreError, paramiko.BadHostKeyException, paramiko.AuthenticationException):
+            raise
+        except (OSError, EOFError, paramiko.SSHException) as error:
+            pool.record(f"reconnect error={type(error).__name__} elapsed_ms={elapsed(started)}")
+            continue
+        pool.record(f"reconnect port={port} elapsed_ms={elapsed(started)}")
+        restart_status(pool, "connected", "SSH connection restored.", "Связь по SSH восстановлена.")
+        code, text = pool.call(pool.client, "version")
+        if not code and not plugin_problem(text.strip()):
+            events.put(("installed", installed_version(text)))
+        else:
+            events.put(("log", tr("Check the installation when NBT is ready.",
+                                  "Проверьте установку после загрузки NBT.")))
+        return
+    restart_status(pool, "timeout", "SSH timeout. Use Test connection.",
+                   "SSH не отвечает. Нажмите «Проверить связь».")
+
+
+def offer_restart(pool, operation):
+    messages = {
+        "install": tr("Installation complete.", "Установка завершена."),
+        "update": tr("Update complete.", "Обновление завершено."),
+        "uninstall": tr("Plugin removed.", "Плагин удалён."),
+    }
+    question = tr("Restart NBT now to apply the changes? SSH will disconnect temporarily.",
+                  "Перезапустить NBT сейчас для применения изменений? Связь по SSH временно прервётся.")
+    now = ask("restart", messages[operation] + "\n\n" + question)
+    pool.record("restart_choice=" + ("now" if now else "later"))
+    if not now:
+        events.put(("phase", tr("Restart NBT later.", "Перезапустите NBT позже.")))
+    return now
+
+
 def work(action, host, password, port=DEFAULT_SSH_PORT, session=None):
     stage = "connect"
+    pool = session or SSHSession()
+    started = time.monotonic()
+    if pool.destination != (host, port):
+        pool.history.clear()
+        pool.destination = (host, port)
+    pool.record(f"action={action} port={port or 'auto'}")
     try:
-        pool = session or SSHSession()
-        with pool.use(host, password, port, session is None or action == "reboot") as client:
+        with pool.use(host, password, port, session is None) as client:
+            pool.record(f"ssh port={pool.port} ms={elapsed(started)}")
+            if action == "reboot":
+                stage = "reconnect"
+                restart(pool, client, host, password, port)
+                return
             stage = "remote"
             operation, expected = action, ""
             if action == "logs":
-                version_rc, version_text = remote(client, "version")
+                version_rc, version_text = pool.call(client, "version")
                 plugin = installed_version(version_text) if not version_rc else "unknown"
             if action in ("connection", "check", "verify", "install"):
-                code, text = remote(client, "version")
+                code, text = pool.call(client, "version")
                 if code:
                     raise RuntimeError(f"version: {code}")
                 current = installed_version(text)
@@ -270,6 +409,7 @@ def work(action, host, password, port=DEFAULT_SSH_PORT, session=None):
                     question = tr("Restore xDrive ON and verify the status first. Replace the installed files if they differ?",
                                   "Сначала верните xDrive ON и проверьте статус. Заменить установленные файлы, если они отличаются?")
                     if not ask("replace", f"{current} → {VERSION}\n\n{question}"):
+                        pool.record("update=cancelled")
                         events.put(("progress", "cancel"))
                         events.put(("log", tr("Update cancelled.", "Обновление отменено.")))
                         return
@@ -277,9 +417,9 @@ def work(action, host, password, port=DEFAULT_SSH_PORT, session=None):
                     expected = current if current.startswith("v") else ""
                 if action == "connection":
                     return
-            code, text = remote(client, operation, expected)
+            code, text = pool.call(client, operation, expected)
             if action == "logs":
-                text = log_header(plugin) + text
+                text = pool.export(plugin, text)
             if action in ("install", "check"):
                 events.put(("identification", text))
             if action == "install" and code == 3:
@@ -287,9 +427,10 @@ def work(action, host, password, port=DEFAULT_SSH_PORT, session=None):
                 if not ask("confirm", tr("Diagnostic only. Switching is blocked. Type I CONFIRM to install for diagnostics, or cancel.",
                                          "Только диагностика. Переключение заблокировано. Для установки введите I CONFIRM или отмените действие.")):
                     events.put(("progress", "cancel"))
+                    pool.record("installation=cancelled")
                     events.put(("log", tr("Installation cancelled.", "Установка отменена.")))
                     return
-                code, text = remote(client, operation + "-confirmed", expected)
+                code, text = pool.call(client, operation + "-confirmed", expected)
                 events.put(("identification", text))
             if text:
                 events.put(("log", text if action == "logs" else display_reply(text)))
@@ -299,16 +440,30 @@ def work(action, host, password, port=DEFAULT_SSH_PORT, session=None):
                 events.put(("progress", "complete"))
             if code == 0 and action in ("install", "uninstall"):
                 events.put(("installed", VERSION if action == "install" else installed_version("ABSENT")))
-            if action == "logs" and code == 0:
+                changed = ("Installation verified. Restart iDrive." if action == "install"
+                           else "Plugin removed. Restart iDrive.")
+                if changed in text.splitlines() and offer_restart(pool, operation):
+                    stage = "reconnect"
+                    restart(pool, client, host, password, port)
+            if action == "logs":
                 events.put(("save", text))
+
     except Exception as error:
+        pool.record(f"stage={stage} error={type(error).__name__} errno={getattr(error, 'errno', None)}")
+        if stage == "reconnect":
+            events.put(("phase", tr("SSH recovery failed.", "Связь не восстановлена.")))
         events.put(("log", diagnosis(error, stage, port or "22/31")))
+        if action == "logs":
+            events.put(("log", tr("NBT unavailable. Saving installer history only.",
+                                  "NBT недоступна. Сохраняется только журнал установщика.")))
+            events.put(("save", pool.export("unknown", "(snapshot unavailable)")))
         if not isinstance(error, (HostChanged, HostStoreError)):
             detail = str(error)
             if password:
                 detail = detail.replace(password, "***")
             events.put(("log", f"{type(error).__name__}: {detail}"))
     finally:
+        pool.record(f"end={action} ms={elapsed(started)}")
         events.put(("done",))
 
 
@@ -408,6 +563,9 @@ def start(action):
                              tr("Enter a port from 1 to 65535.", "Укажите порт от 1 до 65535."), parent=window)
         ssh_port.focus_set()
         return
+    if action == "logs" and not password.get() and session.history and session.destination == (address, port):
+        events.put(("save", session.export("unknown", "(offline export)")))
+        return
     if not password.get():
         messagebox.showerror(tr("Root password", "Пароль root"),
                              tr("Enter the NBT root password.", "Введите пароль root от NBT."), parent=window)
@@ -430,12 +588,35 @@ def start(action):
     threading.Thread(target=work, args=(action, address, password.get(), port, session), daemon=True).start()
 
 
+class RestartDialog(simpledialog.Dialog):
+    def __init__(self, parent, question):
+        self.question = question
+        super().__init__(parent, tr("Restart NBT", "Перезапуск NBT"))
+
+    def body(self, frame):
+        ttk.Label(frame, text=self.question, wraplength=410, padding=12).pack()
+
+    def buttonbox(self):
+        row = ttk.Frame(self, padding=8)
+        row.pack()
+        ttk.Button(row, text=tr("Yes", "Да"), command=self.ok).pack(side="left", padx=5)
+        later = ttk.Button(row, text=tr("Later", "Позже"), command=self.cancel)
+        later.pack(side="left", padx=5)
+        self.initial_focus = later
+        self.bind("<Escape>", self.cancel)
+
+    def apply(self):
+        self.result = True
+
+
 def poll():
     try:
         while True:
             kind, *args = events.get_nowait()
             if kind == "log":
                 log(args[0])
+            elif kind == "phase":
+                phase.set(args[0])
             elif kind == "progress":
                 set_stage(args[0])
             elif kind == "endpoint":
@@ -454,9 +635,11 @@ def poll():
                         log(tr("Saved: ", "Сохранено: ") + path)
                     except OSError as error:
                         log(tr("Cannot save log: ", "Ошибка сохранения: ") + str(error))
-            elif kind in ("confirm", "replace"):
+            elif kind in ("confirm", "replace", "restart"):
                 text, event, answer = args
-                if kind == "replace":
+                if kind == "restart":
+                    answer.append(bool(RestartDialog(window, text).result))
+                elif kind == "replace":
                     answer.append(messagebox.askyesno(tr("Update or repair", "Обновление или восстановление"), text, default="no", parent=window))
                 else:
                     answer.append(simpledialog.askstring(tr("Untested configuration", "Непроверенная конфигурация"), text, parent=window) == "I CONFIRM")
