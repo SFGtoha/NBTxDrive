@@ -14,13 +14,13 @@ Start with **Check compatibility** in the installer. Use the chassis to find own
 
 | BMW | Всего / Total | С логом / Logged | OFF + ON¹ | Без лога / Owner only | Ждём данные / Pending |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| F10 (3) / F11 (3) | 6 | 2 | 1 | 3 | 1 |
+| F10 (3) / F11 (3) | 6 | 3 | 1 | 3 | 0 |
 | X5 F15 | 3 | 2 | 0 | 1 | 0 |
 | X3 F25 | 1 | 1 | 1 | 0 | 0 |
 | F32 | 2 | 2 | 2 | 0 | 0 |
 | 3 GT F34 | 1 | 1 | 1 | 0 | 0 |
 | Кузов уточняется / Unknown | 1 | 1 | 0 | 0 | 0 |
-| **Итого / Total** | **14** | **9** | **5** | **4** | **1** |
+| **Итого / Total** | **14** | **10** | **5** | **4** | **0** |
 
 ¹ Обе команды есть в логе. Этот столбец входит в «С логом». Ответы блоков сами по себе не подтверждают отключение передней оси.
 
@@ -50,7 +50,7 @@ Match all IDs in one row. The 40e requires EME. A dash denotes a conventional dr
 
 ## Что проверили / Test results
 
-- **F10 / F11** · На F11 530d записаны два цикла на месте. Ходовых испытаний на этой машине не было. На F10 ждём логи. / An F11 530d logged two stationary cycles without a driving test. F10 logs are pending. [#11](https://github.com/SFGtoha/NBTxDrive/issues/11#issuecomment-7917431438)
+- **F10 / F11** · На F11 530d записаны два цикла на месте без ходового теста. На F10 535i 2013 (`NBT_B13185A`, `0F1BD0 / 0F1480 / 0F14B0`) в v0.2.1 и v0.2.3 записано принятие OFF на месте в P с обратным чтением 00/E8. Оба снимка получены в OFF; ON и физическое отключение передней оси пока не подтверждены. / An F11 530d logged two stationary cycles without a driving test. On a 2013 F10 535i, v0.2.1 and v0.2.3 logs show accepted OFF commands at rest in Park and matching 00/E8 readback. Both snapshots are from OFF; ON and physical front-axle disengagement remain unconfirmed. [#11](https://github.com/SFGtoha/NBTxDrive/issues/11#issuecomment-7917431438) · [#12: v0.2.1](https://github.com/SFGtoha/NBTxDrive/issues/12#issuecomment-7935916746) · [#12: v0.2.3](https://github.com/SFGtoha/NBTxDrive/issues/12#issuecomment-7935922105)
 - **X5 F15** · Владелец 30d подтвердил работу после проверки P. На 40e владелец подтвердил оба режима. Для 40e обязательны READY, 0 км/ч и P, бензиновый двигатель может быть выключен. / The 30d owner confirmed operation after the Park check. The 40e owner confirmed both modes. The 40e requires READY, zero speed and Park even with the petrol engine off. [#5](https://github.com/SFGtoha/NBTxDrive/issues/5#issuecomment-7871133754) · [#8](https://github.com/SFGtoha/NBTxDrive/issues/8#issuecomment-7881520635)
 - **X3 F25** · Владелец подтвердил оба режима на месте и на площадке. / Owner confirmed both modes at rest and on a test lot. [#4](https://github.com/SFGtoha/NBTxDrive/issues/4)
 - **F32** · На одной машине отмечены задержки. На 428i 2014 года обе команды занимали около секунды. / One owner reported delays. On the 2014 428i, each command took about a second. [#13](https://github.com/SFGtoha/NBTxDrive/issues/13)
