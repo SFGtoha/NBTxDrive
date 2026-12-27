@@ -10,7 +10,7 @@ if not re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+(?:-beta(?:[.][0-9]+)?)?",version
     raise SystemExit("Invalid installer/version.txt")
 version_header=out/'build_version.hpp'
 version_header.write_text(f'#define NBTXDRIVE_VERSION "{version}"\n',encoding='ascii')
-q=['qcc','-V4.4.2,gcc_ntox86','-lang-c++','-Os','-Wall','-Wextra','-s','-include',str(version_header)]
+q=['qcc','-V4.4.2,gcc_ntox86','-lang-c++','-Os','-Wall','-Wextra','-s','-DNBTXDRIVE_USE_BUILD_VERSION=1','-I'+str(out)]
 for tool in ['nbt_xdrive_check','nbt_xdrive_switch']:
     subprocess.run(q+['-Isrc/diagnostics/ref','src/diagnostics/'+tool+'.cpp',
         'src/diagnostics/ref/most/client.cpp','src/diagnostics/ref/dsi_client.cpp','-o',str(out/tool)],check=True)
