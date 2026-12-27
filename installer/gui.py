@@ -135,7 +135,7 @@ def log_filename(now=None):
 
 
 STEPS = {
-    "start": (5, tr("Checking connection", "Проверка связи")),
+    "start": (5, tr("Connecting", "Подключение")),
     "send": (20, tr("Uploading files", "Передача файлов")),
     "identify": (40, tr("Checking compatibility", "Проверка совместимости")),
     "inspect": (55, tr("Checking installation", "Проверка установки")),
@@ -435,8 +435,8 @@ def restart(pool, client, host, password, choice):
             events.put(("log", tr("Check the installation when NBT is ready.",
                                   "Проверьте установку после загрузки NBT.")))
         return
-    restart_status(pool, "timeout", "SSH timeout. Use Test connection.",
-                   "SSH не отвечает. Нажмите «Проверить связь».")
+    restart_status(pool, "timeout", "SSH timeout. Reconnect.",
+                   "SSH не отвечает. Подключитесь снова.")
 
 
 def offer_restart(pool, operation):
@@ -474,7 +474,7 @@ def work(action, host, password, port=DEFAULT_SSH_PORT, session=None):
             if action == "logs":
                 version_rc, version_text = pool.call(client, "version")
                 plugin = installed_version(version_text) if not version_rc else "unknown"
-            if action in ("connection", "check", "verify", "install"):
+            if action in ("connection", "connect", "check", "verify", "install"):
                 code, text = pool.call(client, "version")
                 if code:
                     raise RuntimeError(f"version: {code}")
@@ -492,7 +492,7 @@ def work(action, host, password, port=DEFAULT_SSH_PORT, session=None):
                     if action == "install" and not first_install:
                         events.put(("log", tr("Installation did not start.", "Установка не началась.")))
                         return
-                elif action == "connection":
+                elif action in ("connection", "connect"):
                     events.put(("log", tr("Plugins directory accessible.", "Каталог Plugins доступен.")))
                 if action == "install" and not first_install:
                     if current.startswith("v") and version_key(current) > version_key(VERSION):
@@ -509,11 +509,15 @@ def work(action, host, password, port=DEFAULT_SSH_PORT, session=None):
                     operation = "update"
                     expected = current if current.startswith("v") else ""
                 if action == "connection":
-                    return
+                    return  # legacy/API read-only connection check
+                if action == "connect":
+                    # SSH is already authenticated. Discover ECU compatibility on the same
+                    # connection; remote check stages only a temporary read-only worker.
+                    operation = "check"
             code, text = pool.call(client, operation, expected)
             if action == "logs":
                 text = pool.export(plugin, text)
-            if action in ("install", "check"):
+            if action in ("install", "check", "connect"):
                 events.put(("identification", text))
             if action == "install" and code == 3:
                 events.put(("log", display_reply(text)))
@@ -611,15 +615,47 @@ def log(text):
     output.insert("end", text.rstrip() + "\n")
     output.see("end")
     output.configure(state="disabled")
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if lines:
+        activity_line.set(lines[-1][:240])
+
+
+def controls_state(connected, working, has_history, has_report):
+    """UI state is independent of the remote safety checks."""
+    return {
+        "connect": not working,
+        "install": connected and not working,
+        "uninstall": connected and not working,
+        "reboot": connected and not working,
+        "logs": (connected or has_history) and not working,
+        "check": connected and not working,
+        "verify": connected and not working,
+        "installer-log": has_history and not working,
+        "report": connected and has_report and not working,
+    }
+
+
+def refresh_controls():
+    port = session.connected_port()
+    states = controls_state(bool(port), busy, bool(session.history), bool(report_link.get()))
+    for key, widget in action_buttons.items():
+        widget.configure(state="normal" if states[key] else "disabled")
+    for key, index in advanced_indices.items():
+        advanced_menu.entryconfigure(index, state="normal" if states[key] else "disabled")
+    connection.configure(text=tr("Disconnect", "Отключиться") if port else tr("Connect", "Подключиться"))
 
 
 def refresh_link():
+    global previously_connected
     port = session.connected_port()
-    color = "#168345" if port else "#c43a32"
+    color = "#168345" if port else "#cb8628" if busy else "#a5aeb9"
     dot.itemconfigure(lamp, fill=color)
-    link.set((tr("Connected", "Подключено") + f" · SSH {port}") if port else tr("Disconnected", "Нет связи"))
-    if not port:
-        snapshot.set("xDrive · —")
+    link.set((tr("Connected", "Подключено") + f" · SSH {port}") if port else
+             tr("Working…", "Выполняется…") if busy else tr("Disconnected", "Нет связи"))
+    if previously_connected and not port and not busy:
+        clear_result()
+    previously_connected = bool(port)
+    refresh_controls()
     window.after(400, refresh_link)
 
 
@@ -633,13 +669,43 @@ def clear_result(*_):
     snapshot.set("xDrive · —")
     report_link.set("")
     installed.set("—")
-    status.set(tr("Run Check compatibility first.", "Проверьте совместимость."))
-    report_button.configure(state="disabled")
+    status.set(tr("Connect to check compatibility automatically.", "Подключитесь для автоматической проверки совместимости."))
+
+
+def toggle_connection():
+    if busy:
+        return
+    if session.connected_port():
+        session.close()
+        clear_result()
+        refresh_controls()
+        log(tr("Disconnected.", "Отключено."))
+    else:
+        start("connect")
+
+
+def toggle_journal():
+    if journal.winfo_manager():
+        journal.pack_forget()
+        journal_toggle.configure(text=tr("Show journal", "Показать журнал"))
+    else:
+        journal.pack(fill="both", expand=True, pady=(8, 0))
+        journal_toggle.configure(text=tr("Hide journal", "Скрыть журнал"))
 
 
 def start(action):
+    global busy
     if action == "installer-log":
         events.put(("save", session.export("unknown", "(offline installer history)")))
+        return
+    if busy:
+        return
+    if action == "logs" and not session.connected_port() and session.history:
+        events.put(("save", session.export("unknown", "(offline installer history)")))
+        return
+    if action not in ("connect", "connection") and not session.connected_port():
+        messagebox.showinfo(tr("Connect first", "Сначала подключитесь"),
+                            tr("Connect to NBT before using this action.", "Подключитесь к NBT перед выполнением действия."), parent=window)
         return
     if action == "reboot" and not messagebox.askyesno(
             tr("Reboot head unit", "Перезапуск NBT"), tr("Restart iDrive now? The SSH connection will close.", "Перезапустить iDrive? Соединение SSH прервётся."), parent=window):
@@ -659,25 +725,23 @@ def start(action):
                              tr("Enter a port from 1 to 65535.", "Укажите порт от 1 до 65535."), parent=window)
         ssh_port.focus_set()
         return
-    if action == "logs" and not password.get() and session.history and session.destination == (address, port):
-        events.put(("save", session.export("unknown", "(offline export)")))
-        return
     if not password.get():
         messagebox.showerror(tr("Root password", "Пароль root"),
                              tr("Enter the NBT root password.", "Введите пароль root от NBT."), parent=window)
         password.focus_set()
         return
-    if action in ("connection", "check", "verify", "install", "uninstall"):
+    if action in ("connection", "connect", "check", "install", "uninstall"):
         clear_result()
-    if action in ("check", "install"):
+    if action in ("connect", "check", "install"):
         status.set(tr("Checking…", "Проверка…"))
     set_stage("start" if action == "install" else "")
+    if action == "connect":
+        phase.set(tr("Connecting and checking…", "Подключение и проверка…"))
+    busy = True
     password.configure(state="disabled")
     host.configure(state="disabled")
     ssh_port.configure(state="disabled")
-    report_button.configure(state="disabled")
-    for button in buttons:
-        button.configure(state="disabled")
+    refresh_controls()
     label = port or "Auto (22/31)"
     endpoint = f"[{address}]:{label}" if ":" in address else f"{address}:{label}"
     log("NBT " + endpoint + "…")
@@ -706,6 +770,7 @@ class RestartDialog(simpledialog.Dialog):
 
 
 def poll():
+    global busy
     try:
         while True:
             kind, *args = events.get_nowait()
@@ -758,14 +823,18 @@ def poll():
                     set_stage("")
                     phase.set(tr("Installation incomplete. See log.", "Установка не завершена. См. журнал."))
                 if status.get() == tr("Checking…", "Проверка…"):
-                    status.set(tr("Check failed. See log.", "Ошибка проверки. См. журнал."))
+                    status.set(tr("Check failed. See journal.", "Ошибка проверки. См. журнал."))
+                if phase.get() == tr("Connecting and checking…", "Подключение и проверка…"):
+                    phase.set("")
                 password.configure(state="normal")
                 host.configure(state="normal")
                 ssh_port.configure(state="normal")
-                if report_link.get():
-                    report_button.configure(state="normal")
-                for button in buttons:
-                    button.configure(state="normal")
+                busy = False
+                if not session.connected_port():
+                    snapshot.set("xDrive · —")
+                    report_link.set("")
+                    installed.set("—")
+                refresh_controls()
     except queue.Empty:
         pass
     window.after(60, poll)
@@ -785,100 +854,129 @@ if __name__ == "__main__":
     events = queue.Queue()
     window = tk.Tk()
     window.title(tr("NBTxDrive Installer ", "Установщик NBTxDrive ") + VERSION)
+    busy = False
+    previously_connected = False
+    style = ttk.Style(window)
+    style.theme_use("clam")
+    bg, card, ink, muted = "#f1f4f8", "#ffffff", "#182437", "#53657b"
+    window.configure(background=bg)
+    style.configure("TFrame", background=bg)
+    style.configure("TLabel", background=bg, foreground=ink)
+    style.configure("TButton", padding=(10, 7))
+    style.configure("Card.TFrame", background=card, relief="solid", borderwidth=1)
+    style.configure("Card.TLabel", background=card, foreground=ink)
+    style.configure("Muted.TLabel", background=card, foreground=muted)
+    style.configure("Primary.TButton", background="#2369c8", foreground="white", borderwidth=0)
+    style.map("Primary.TButton", background=[("disabled", "#c2cbd8"), ("active", "#1957aa")],
+              foreground=[("disabled", "#64748b"), ("!disabled", "white")])
+    style.configure("Horizontal.TProgressbar", background="#2369c8", troughcolor="#dae2eb")
     installed = tk.StringVar(value="—")
     release_tag = tk.StringVar()
-    latest = tk.StringVar(value="GitHub  —")
+    latest = tk.StringVar(value=tr("Updates not checked", "Обновления не проверены"))
     frame = ttk.Frame(window, padding=18)
     frame.pack(fill="both", expand=True)
     header = ttk.Frame(frame)
     header.pack(fill="x")
-    ttk.Label(header, text="NBTxDrive", font=("TkDefaultFont", 20, "bold")).pack(side="left")
+    ttk.Label(header, text="NBTxDrive", font=("TkDefaultFont", 23, "bold")).pack(side="left")
+    ttk.Label(header, text=VERSION, foreground=muted).pack(side="left", padx=8)
     link = tk.StringVar()
     ttk.Label(header, textvariable=link).pack(side="right")
-    dot = tk.Canvas(header, width=16, height=16, highlightthickness=0, borderwidth=0)
+    dot = tk.Canvas(header, width=16, height=16, highlightthickness=0, borderwidth=0, background=bg)
     lamp = dot.create_oval(3, 3, 13, 13, outline="")
     dot.pack(side="right", padx=5)
-    versions = ttk.Frame(frame)
-    versions.pack(fill="x", pady=(6, 0))
-    ttk.Label(versions, text=tr("Installer  ", "Установщик  ") + VERSION).pack(side="left")
-    ttk.Label(versions, text="NBT  ").pack(side="left", padx=(18, 0))
-    ttk.Label(versions, textvariable=installed).pack(side="left")
-    ttk.Label(versions, textvariable=latest).pack(side="left", padx=18)
-    update_button = ttk.Button(versions, text=tr("Check for updates", "Проверить обновления"), command=check_update)
+
+    versions = ttk.Frame(frame, style="Card.TFrame", padding=12)
+    versions.pack(fill="x", pady=(12, 0))
+    ttk.Label(versions, textvariable=latest, style="Card.TLabel", wraplength=400).pack(side="left", fill="x", expand=True)
+    update_button = ttk.Button(versions, text="↻", width=3, command=check_update)
     update_button.pack(side="right")
     release_button = ttk.Button(versions, text=tr("Open release", "Открыть релиз"))
-    fields = ttk.Frame(frame, padding=(0, 15))
-    fields.pack(fill="x")
+
+    fields = ttk.Frame(frame, style="Card.TFrame", padding=14)
+    fields.pack(fill="x", pady=(12, 0))
     fields.columnconfigure(1, weight=1)
-    ttk.Label(fields, text=tr("NBT address", "Адрес NBT")).grid(row=0, column=0, sticky="w")
-    ttk.Label(fields, text=tr("Root password", "Пароль root")).grid(row=1, column=0, sticky="w", pady=6)
-    ttk.Label(fields, text=tr("SSH port", "Порт SSH")).grid(row=2, column=0, sticky="w")
-    host = ttk.Entry(fields)
+    ttk.Label(fields, text=tr("1. Connect your NBT", "1. Подключение NBT"), style="Card.TLabel", font=("TkDefaultFont", 12, "bold")).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
+    ttk.Label(fields, text=tr("NBT address", "Адрес NBT"), style="Card.TLabel").grid(row=1, column=0, sticky="w")
+    ttk.Label(fields, text=tr("Root password", "Пароль root"), style="Card.TLabel").grid(row=2, column=0, sticky="w", pady=6)
+    ttk.Label(fields, text=tr("SSH port", "Порт SSH"), style="Card.TLabel").grid(row=3, column=0, sticky="w")
     saved_host, saved_port = last_endpoint()
-    host.insert(0, saved_host)
+    address_var = tk.StringVar(value=saved_host)
+    host = ttk.Entry(fields, textvariable=address_var)
     session = SSHSession()
     password_var = tk.StringVar()
-    password_var.trace_add("write", session.close)
     password = ttk.Entry(fields, show="•", textvariable=password_var)
     port_var = tk.StringVar(value=tr("Auto", "Авто") if saved_port is None else str(saved_port))
-    ssh_port = ttk.Combobox(fields, textvariable=port_var, values=(tr("Auto", "Авто"), "22", "31"), width=8)
-    host.grid(row=0, column=1, sticky="ew", padx=(12, 0))
-    password.grid(row=1, column=1, sticky="ew", padx=(12, 0))
-    ssh_port.grid(row=2, column=1, sticky="w", padx=(12, 0))
-    actions = ttk.Frame(frame)
-    actions.pack(fill="x")
-    buttons = []
-    connection = ttk.Button(fields, text=tr("Test connection", "Проверить связь"), command=lambda: start("connection"))
-    connection.grid(row=0, column=2, sticky="ew", padx=(10, 0))
-    integrity = ttk.Button(fields, text=tr("Verify files", "Проверить файлы"), command=lambda: start("verify"))
-    integrity.grid(row=1, column=2, sticky="ew", padx=(10, 0))
-    installer_log = ttk.Button(fields, text=tr("Save installer log", "Сохранить журнал установщика"),
-                               command=lambda: start("installer-log"))
-    installer_log.grid(row=2, column=2, sticky="ew", padx=(10, 0))
-    buttons.extend((connection, integrity, installer_log))
-    for action, label in (("check", tr("Check compatibility", "Проверить совместимость")),
-                          ("install", tr("Install / Update", "Установить / обновить")), ("uninstall", tr("Uninstall", "Удалить")),
-                          ("logs", tr("Save logs", "Сохранить логи")), ("reboot", tr("Reboot HU", "Перезапустить NBT"))):
-        button = ttk.Button(actions, text=label, command=lambda action=action: start(action))
-        button.pack(side="left", padx=(0, 6))
-        buttons.append(button)
-    results = ttk.Frame(frame, padding=(0, 10, 0, 0))
-    results.pack(fill="x")
+    ssh_port = ttk.Combobox(fields, textvariable=port_var, values=(tr("Auto", "Авто"), "22", "31"), width=10)
+    host.grid(row=1, column=1, sticky="ew", padx=(12, 10))
+    password.grid(row=2, column=1, sticky="ew", padx=(12, 10))
+    ssh_port.grid(row=3, column=1, sticky="w", padx=(12, 10))
+    connection = ttk.Button(fields, style="Primary.TButton", text=tr("Connect", "Подключиться"), command=toggle_connection)
+    connection.grid(row=1, column=2, rowspan=3, sticky="nsew")
+
+    results = ttk.Frame(frame, style="Card.TFrame", padding=14)
+    results.pack(fill="x", pady=(12, 0))
+    ttk.Label(results, text=tr("2. Plugin", "2. Плагин"), style="Card.TLabel", font=("TkDefaultFont", 12, "bold")).pack(anchor="w")
     status = tk.StringVar()
     report_link = tk.StringVar()
-    ttk.Label(results, textvariable=status, font=("Segoe UI", 10, "bold")).pack(side="left")
-    report_button = ttk.Button(results, text=tr("Request compatibility", "Запросить совместимость"), command=request_compatibility)
-    report_button.pack(side="right")
+    ttk.Label(results, textvariable=status, style="Card.TLabel", font=("TkDefaultFont", 11, "bold"), wraplength=620).pack(anchor="w", pady=(8, 1))
+    info = ttk.Frame(results, style="Card.TFrame", relief="flat", borderwidth=0)
+    info.pack(fill="x", pady=(0, 10))
+    ttk.Label(info, text=tr("Installed: ", "Установлено: "), style="Muted.TLabel").pack(side="left")
+    ttk.Label(info, textvariable=installed, style="Card.TLabel").pack(side="left")
     snapshot = tk.StringVar()
+    ttk.Label(info, textvariable=snapshot, style="Muted.TLabel").pack(side="right")
+    actions = ttk.Frame(results, style="Card.TFrame", relief="flat", borderwidth=0)
+    actions.pack(fill="x")
+    action_buttons = {"connect": connection}
+    for action, label in (("install", tr("Install / Update", "Установить / обновить")),
+                          ("logs", tr("Save logs", "Сохранить логи")),
+                          ("reboot", tr("Restart NBT", "Перезапустить NBT")),
+                          ("uninstall", tr("Uninstall", "Удалить"))):
+        button = ttk.Button(actions, text=label, command=lambda action=action: start(action),
+                            style="Primary.TButton" if action == "install" else "TButton")
+        button.pack(side="left", padx=(0, 6), fill="x", expand=action == "install")
+        action_buttons[action] = button
+    advanced = ttk.Menubutton(actions, text=tr("More", "Ещё"))
+    advanced_menu = tk.Menu(advanced, tearoff=False)
+    advanced_indices = {}
+    for action, label in (("check", tr("Check compatibility again", "Повторная проверка совместимости")),
+                          ("verify", tr("Verify files", "Проверить файлы")),
+                          ("installer-log", tr("Save installer log", "Сохранить журнал установщика")),
+                          ("report", tr("Request compatibility", "Запрос совместимости"))):
+        advanced_menu.add_command(label=label, command=request_compatibility if action == "report" else lambda action=action: start(action))
+        advanced_indices[action] = advanced_menu.index("end")
+    advanced.configure(menu=advanced_menu)
+    advanced.pack(side="right")
+
     strip = ttk.Frame(frame)
-    strip.pack(fill="x", pady=(6, 0))
-    ttk.Label(strip, textvariable=snapshot).pack(side="left")
+    strip.pack(fill="x", pady=(12, 0))
     phase = tk.StringVar()
     progress = ttk.Progressbar(strip, length=135, maximum=100, mode="determinate")
     progress.pack(side="right")
     ttk.Label(strip, textvariable=phase).pack(side="right", padx=8)
-    address_var = tk.StringVar(value=host.get())
-    host.configure(textvariable=address_var)
-    address_var.trace_add("write", session.close)
-    port_var.trace_add("write", session.close)
-    address_var.trace_add("write", clear_result)
-    port_var.trace_add("write", clear_result)
-    clear_result()
+    journal_toggle = ttk.Button(strip, text=tr("Show journal", "Показать журнал"), command=toggle_journal)
+    journal_toggle.pack(side="left")
+    activity_line = tk.StringVar()
+    ttk.Label(frame, textvariable=activity_line, foreground=muted, wraplength=650).pack(anchor="w", pady=(6, 0))
     journal = ttk.Frame(frame)
-    journal.pack(fill="both", expand=True, pady=(14, 0))
     scrollbar = ttk.Scrollbar(journal, orient="vertical")
-    output = tk.Text(journal, height=10, wrap="word", state="disabled",
+    output = tk.Text(journal, height=9, wrap="word", state="disabled", relief="flat", background=card,
                      font=("Consolas", 10), yscrollcommand=scrollbar.set)
     setup_copy(output)
     scrollbar.configure(command=output.yview)
     scrollbar.pack(side="right", fill="y")
     output.pack(side="left", fill="both", expand=True)
-    log(tr("Connect via ENET and enter the NBT root password. SSH must be enabled.",
-           "Подключите ENET и введите пароль root от NBT. На NBT должен быть включён SSH."))
+    for variable in (address_var, port_var, password_var):
+        variable.trace_add("write", session.close)
+        variable.trace_add("write", clear_result)
+    clear_result()
+    log(tr("Connect ENET and enter your NBT root password. SSH must be enabled.",
+           "Подключите ENET и введите пароль root от NBT. SSH должен быть открыт."))
     window.update_idletasks()
-    window.minsize(max(window.winfo_reqwidth(), int(window.winfo_fpixels("8.5i"))), window.winfo_reqheight())
+    window.minsize(max(window.winfo_reqwidth(), 700), window.winfo_reqheight())
     refresh_link()
     window.after(60, poll)
+    window.after(250, check_update)
     try:
         window.mainloop()
     finally:

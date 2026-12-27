@@ -139,3 +139,37 @@ class Endpoint(unittest.TestCase):
                 put.assert_called_with("Первый\nВторой")
         finally:
             root.destroy()
+
+
+class ConnectFlow(unittest.TestCase):
+    def test_connect_checks_ecus_automatically_on_persistent_session(self):
+        pool = gui.SSHSession()
+        replies = [(0, "ABSENT"), (0, "XDRIVE STATUS Verified\nXDRIVE DSC 0F1BD0")]
+        with patch.object(gui, "events", queue.Queue(), create=True), patch.object(gui.paramiko, "SSHClient") as ssh, \
+             patch.object(gui, "remote", side_effect=replies) as remote:
+            gui.work("connect", "test", "secret", 22, pool)
+            self.assertEqual([x.args[1] for x in remote.call_args_list], ["version", "check"])
+            self.assertEqual(remote.call_args_list[0].args[0], remote.call_args_list[1].args[0])
+            self.assertEqual(ssh.return_value.__enter__.return_value.connect.call_count, 1)
+            self.assertIsNotNone(pool.client)
+            self.assertIn(("identification", replies[1][1]), list(gui.events.queue))
+            pool.close()
+
+    def test_connect_unknown_compatibility_is_not_success(self):
+        with patch.object(gui, "events", queue.Queue(), create=True), patch.object(gui.paramiko, "SSHClient"), \
+             patch.object(gui, "remote", side_effect=[(0, "PLUGINS_UNAVAILABLE"), (2, "XDRIVE STATUS Identification failed")]) as remote:
+            gui.work("connect", "test", "secret")
+            self.assertEqual([x.args[1] for x in remote.call_args_list], ["version", "check"])
+            self.assertIn(("identification", "XDRIVE STATUS Identification failed"), list(gui.events.queue))
+            self.assertNotIn(("identification", "XDRIVE STATUS Verified"), list(gui.events.queue))
+
+    def test_controls_disable_remote_actions_until_connected(self):
+        initial = gui.controls_state(False, False, False, False)
+        self.assertTrue(initial["connect"])
+        self.assertFalse(any(initial[k] for k in ("install", "uninstall", "reboot", "verify", "logs")))
+        offline = gui.controls_state(False, False, True, True)
+        self.assertTrue(offline["logs"] and offline["installer-log"])
+        self.assertFalse(offline["report"])
+        active = gui.controls_state(True, False, True, True)
+        self.assertTrue(all(active.values()))
+        self.assertFalse(any(gui.controls_state(True, True, True, True).values()))
