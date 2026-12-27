@@ -40,9 +40,9 @@ The installer supports English and Russian. Confirmation phrases and exported NB
 2. Open the extracted installer. It includes an SSH client. Enter the **NBT address** (default `169.254.199.99`) and **Root password**. Use a trusted direct connection on first use. The installer automatically remembers the SSH fingerprint per address and blocks changed keys. When replacing the NBT or switching cars at the same address, independently verify the new device first. Then close the installer and rename `%LOCALAPPDATA%\NBTxDrive\hosts` to reset all saved fingerprints.
 3. Click **Connect** to check compatibility automatically. Use **More → Check compatibility again** if needed. Copy the three software IDs next to DSC, LMV and EGS. On the 40e, also check the EME ID. See the [compatibility matrix](COMPATIBILITY.md).
 
-![Earlier Windows installer](images/installer.jpg)
+![New NBTxDrive 0.2.4 Windows installer](images/installer-v024-en.png)
 
-*The test branch has a simplified installer layout; the published v0.2.3 release still has the previous UI.*
+*The v0.2.4 candidate before connecting; published v0.2.3 has the previous UI.*
 
 | Installer result | What to do |
 | --- | --- |

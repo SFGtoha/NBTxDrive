@@ -1156,8 +1156,8 @@ if __name__ == "__main__":
         variable.trace_add("write", session.close)
         variable.trace_add("write", clear_result)
     clear_result()
-    log(tr("Connect ENET and enter your NBT root password. SSH must be enabled.",
-           "Подключите ENET и введите пароль root от NBT. SSH должен быть открыт."))
+    log(tr("Connect ENET and enter the root password. If SSH is closed, open it in the installer.",
+           "Подключите ENET и введите пароль root. Если SSH закрыт, откройте его через установщик."))
     window.update_idletasks()
     window.minsize(max(window.winfo_reqwidth(), 700), window.winfo_reqheight())
     refresh_link()

@@ -31,6 +31,8 @@ files = {"Docs/" + name: repo / name for name in (
 )}
 # Preserve the relative links in both guides when the next release is packaged.
 files["Docs/docs/INSTALLER-UX.md"] = repo / "docs/INSTALLER-UX.md"
+for picture in ("installer-v024-en.png","installer-v024-ru.png"):
+    files["Docs/images/"+picture] = repo / "images" / picture
 for name in ("NOTICE.md", "LICENSE", "LICENSE.NBT-AAD.md", "LICENSE.iDriveDeck"):
     files["Docs/Licenses/" + name] = repo / name
 for name in ("nbt_reset.c", "hsfz.h", "LICENSE-GPL-3.0.txt"):
@@ -71,7 +73,7 @@ with tempfile.TemporaryDirectory() as tmp:
         dest.parent.mkdir(parents=True, exist_ok=True)
         if path.name.startswith("README"):
             guide = path.read_text(encoding="utf-8")
-            guide = re.sub(r"images/([\w.-]+)", r"https://raw.githubusercontent.com/SFGtoha/NBTxDrive/main/images/\1", guide)
+            guide = guide.replace("images/f15-idrive-xdrive.png","https://raw.githubusercontent.com/SFGtoha/NBTxDrive/main/images/f15-idrive-xdrive.png")
             dest.write_text(guide, encoding="utf-8")
         else:
             shutil.copy2(path, dest)
