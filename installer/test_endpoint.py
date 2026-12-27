@@ -58,6 +58,39 @@ class Endpoint(unittest.TestCase):
                 ask.assert_not_called()
                 self.assertIn(s.plugin_problem("PLUGINS_"+code),str(gui.events.queue))
 
+    def test_auto_waits_for_slow_banner(self):
+        slow = Mock()
+        slow.recv.side_effect = TimeoutError()
+        with patch.object(s.socket, "create_connection", side_effect=[slow, ConnectionRefusedError()]):
+            self.assertEqual(s.detect_ssh("test"), (22, slow))
+        slow.close.assert_not_called()
+
+    def test_auto_prefers_ready_ssh_to_silent_port(self):
+        slow, ready = Mock(), Mock()
+        slow.recv.side_effect = TimeoutError()
+        ready.recv.return_value = b"SSH-"
+        with patch.object(s.socket, "create_connection", side_effect=[slow, ready]):
+            self.assertEqual(s.detect_ssh("test"), (31, ready))
+        slow.close.assert_called_once()
+        ready.close.assert_not_called()
+
+    def test_initial_login_budgets_and_offline_export(self):
+        pool = gui.SSHSession()
+        with patch.object(gui, "events", queue.Queue(), create=True), patch.object(gui.paramiko, "SSHClient") as ssh, \
+             patch.object(gui, "session", pool, create=True):
+            client = ssh.return_value.__enter__.return_value
+            client.connect.side_effect = gui.paramiko.AuthenticationException("Authentication timeout.")
+            gui.work("connection", "private.test", "secret", 31, pool)
+            opts = client.connect.call_args.kwargs
+            self.assertEqual((opts["timeout"], opts["banner_timeout"], opts["auth_timeout"]), (10, 30, 30))
+            gui.start("installer-log")
+            client.connect.assert_called_once()
+            report = next(event[1] for event in gui.events.queue if event[0] == "save")
+            self.assertIn("port=31", report)
+            self.assertIn("AuthenticationException", report)
+            self.assertNotIn("secret", report)
+            self.assertNotIn("private.test", report)
+
     def test_persistent_session(self):
         session = gui.SSHSession()
         with patch.object(gui,"events",queue.Queue(),create=True), patch.object(gui.paramiko,"SSHClient") as ssh, patch.object(gui,"remote",return_value=(0,"ABSENT")) as remote:

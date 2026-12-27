@@ -22,13 +22,59 @@ from zipfile import ZipFile
 
 import paramiko
 
-from support import (DEFAULT_SSH_PORT, HostChanged, HostStoreError, diagnosis, display_reply,
+from support import (DEFAULT_SSH_PORT, HostChanged, HostStoreError, auth_timed_out, banner_failed, diagnosis, display_reply,
                      installed_version, latest_release, tr, update_error, version_key)
 
 ROOT = Path(__file__).resolve().parent
 
 
 VERSION = (ROOT / "version.txt").read_text(encoding="ascii").strip()
+SSH_LOGIN_TIMEOUT = 30
+SSH_RECOVERY_TIMEOUT = 150
+
+
+def time_limit(seconds, deadline):
+    if deadline is None:
+        return seconds
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError("SSH recovery deadline exceeded")
+    return min(seconds, remaining)
+
+
+def open_peer(peer, timeout):
+    family, address = peer
+    with ExitStack() as stack:
+        sock = socket.socket(family, socket.SOCK_STREAM)
+        stack.callback(sock.close)
+        sock.settimeout(timeout)
+        sock.connect(address)
+        stack.pop_all()
+        return sock
+
+
+class LoginTransport(paramiko.Transport):
+    def __init__(self, sock, deadline, phase, **kwargs):
+        super().__init__(sock, **kwargs)
+        self.deadline = deadline
+        self.phase = phase
+
+    def start_client(self, event=None, timeout=None):
+        # SSHClient otherwise uses the TCP timeout for negotiation as well.
+        self.phase("handshake")
+        wait = time_limit(self.banner_timeout, self.deadline)
+        self.banner_timeout = self.handshake_timeout = wait
+        return super().start_client(event=event, timeout=wait)
+
+    def auth_password(self, username, password, event=None, fallback=True):
+        self.phase("auth")
+        self.auth_timeout = time_limit(self.auth_timeout, self.deadline)
+        self.auth_deadline = time.monotonic() + self.auth_timeout
+        return super().auth_password(username, password, event=event, fallback=fallback)
+
+    def auth_interactive(self, username, handler, submethods=""):
+        self.auth_timeout = time_limit(self.auth_timeout, self.auth_deadline)
+        return super().auth_interactive(username, handler, submethods=submethods)
 
 
 def report_url(output):
@@ -193,6 +239,7 @@ class SSHSession:
         self.destination = None
         self.client = None
         self.key = None
+        self.peer = None
 
     def record(self, message):
         # Only structured events. Never store credentials, raw SSH errors or console output.
@@ -233,6 +280,7 @@ class SSHSession:
 
     def close(self, *_):
         self.client = self.key = None
+        self.peer = None
         self.resources.close()
 
     def connected_port(self):
@@ -242,7 +290,7 @@ class SSHSession:
             return self.port
         return None
 
-    def acquire(self, host, password, choice, fixed_port=None):
+    def acquire(self, host, password, choice, fixed_port=None, deadline=None, peer=None):
         if self.client is not None and self.key == (host, choice):
             transport = self.client.get_transport()
             if transport and transport.is_active() and transport.is_authenticated():
@@ -252,16 +300,49 @@ class SSHSession:
         self.close()
         with ExitStack() as stack:
             sock, port = None, fixed_port or choice
+            connected_peer = None
+
+            def report(port, step, started, result):
+                self.record(f"ssh stage={step} port={port} ms={elapsed(started)} result={result}")
+
             if port is None:
-                port, sock = detect_ssh(host)
+                port, sock = detect_ssh(host, report)
                 stack.callback(sock.close)
             client = stack.enter_context(paramiko.SSHClient())
             client.set_missing_host_key_policy(TrustHost())
-            client.connect(host, port=port, sock=sock, username="root", password=password, look_for_keys=False,
-                           allow_agent=False, timeout=4 if fixed_port else 10,
-                           banner_timeout=5 if fixed_port else 15, auth_timeout=5 if fixed_port else 15)
+            step, started = ("connect" if sock is not None else "tcp"), time.monotonic()
+
+            def phase(next_step):
+                nonlocal step, started
+                report(port, step, started, "ok")
+                step, started = next_step, time.monotonic()
+
+            def transport(raw_socket, **kwargs):
+                nonlocal connected_peer
+                phase("transport")
+                connected_peer = (raw_socket.family, raw_socket.getpeername())
+                return LoginTransport(raw_socket, deadline, phase, **kwargs)
+
+            try:
+                # Reuse the resolved address after reboot, while retaining the original host-key name.
+                if peer is not None:
+                    sock = open_peer(peer, time_limit(4, deadline))
+                    stack.callback(sock.close)
+                client.connect(host, port=port, sock=sock, username="root", password=password, look_for_keys=False,
+                               allow_agent=False, timeout=time_limit(4 if fixed_port else 10, deadline),
+                               banner_timeout=SSH_LOGIN_TIMEOUT, auth_timeout=SSH_LOGIN_TIMEOUT,
+                               transport_factory=transport)
+                time_limit(SSH_LOGIN_TIMEOUT, deadline)
+            except Exception as error:
+                if isinstance(error, paramiko.AuthenticationException):
+                    step = "auth"
+                elif banner_failed(error):
+                    step = "banner"
+                report(port, step, started, type(error).__name__)
+                raise
+            report(port, step, started, "ok")
             client.get_transport().set_keepalive(15)
-            self.port = port
+            self.port, self.peer = port, connected_peer
             self.client, self.key = client, (host, choice)
             self.resources = stack.pop_all()
         events.put(("endpoint", host, port, choice is None))
@@ -292,6 +373,7 @@ def restart_status(pool, key, en, ru):
 
 def restart(pool, client, host, password, choice):
     port = pool.port
+    peer = pool.peer
     restart_status(pool, "requested", "Requesting NBT restart…", "Запрос перезапуска NBT…")
     try:
         code, reply = pool.call(client, "reboot")
@@ -321,22 +403,27 @@ def restart(pool, client, host, password, choice):
             return
         time.sleep(2)
         try:
-            with socket.create_connection((host, port), timeout=2):
+            with (open_peer(peer, 2) if peer else socket.create_connection((host, port), timeout=2)):
                 pass
         except OSError:
             break
     pool.close()
     pool.record(f"disconnect_ms={elapsed(started)}")
     restart_status(pool, "waiting", "Waiting for SSH…", "Ожидание SSH…")
-    while time.monotonic() - started < 150:
+    deadline = started + SSH_RECOVERY_TIMEOUT
+    while time.monotonic() < deadline:
         seconds = elapsed(started) // 1000
         events.put(("phase", tr(f"Waiting for SSH · {seconds} s", f"Ожидание SSH · {seconds} с")))
-        time.sleep(3)
+        time.sleep(min(3, max(0, deadline - time.monotonic())))
+        if time.monotonic() >= deadline:
+            break
         try:
-            pool.acquire(host, password, choice, fixed_port=port)
-        except (HostChanged, HostStoreError, paramiko.BadHostKeyException, paramiko.AuthenticationException):
+            pool.acquire(host, password, choice, fixed_port=port, deadline=deadline, peer=peer)
+        except (HostChanged, HostStoreError, paramiko.BadHostKeyException):
             raise
         except (OSError, EOFError, paramiko.SSHException) as error:
+            if isinstance(error, paramiko.AuthenticationException) and not auth_timed_out(error):
+                raise
             pool.record(f"reconnect error={type(error).__name__} elapsed_ms={elapsed(started)}")
             continue
         pool.record(f"reconnect port={port} elapsed_ms={elapsed(started)}")
@@ -545,6 +632,9 @@ def clear_result(*_):
 
 
 def start(action):
+    if action == "installer-log":
+        events.put(("save", session.export("unknown", "(offline installer history)")))
+        return
     if action == "reboot" and not messagebox.askyesno(
             tr("Reboot head unit", "Перезапуск NBT"), tr("Restart iDrive now? The SSH connection will close.", "Перезапустить iDrive? Соединение SSH прервётся."), parent=window):
         return
@@ -736,7 +826,10 @@ if __name__ == "__main__":
     connection.grid(row=0, column=2, sticky="ew", padx=(10, 0))
     integrity = ttk.Button(fields, text=tr("Verify files", "Проверить файлы"), command=lambda: start("verify"))
     integrity.grid(row=1, column=2, sticky="ew", padx=(10, 0))
-    buttons.extend((connection, integrity))
+    installer_log = ttk.Button(fields, text=tr("Save installer log", "Сохранить журнал установщика"),
+                               command=lambda: start("installer-log"))
+    installer_log.grid(row=2, column=2, sticky="ew", padx=(10, 0))
+    buttons.extend((connection, integrity, installer_log))
     for action, label in (("check", tr("Check compatibility", "Проверить совместимость")),
                           ("install", tr("Install / Update", "Установить / обновить")), ("uninstall", tr("Uninstall", "Удалить")),
                           ("logs", tr("Save logs", "Сохранить логи")), ("reboot", tr("Reboot HU", "Перезапустить NBT"))):

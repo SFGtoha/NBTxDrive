@@ -110,6 +110,63 @@ class Restart(unittest.TestCase):
             self.assertIn(type(error).__name__, h)
             self.assertNotIn("secret123", h)
 
+    def test_auth_timeout_can_recover_on_same_port(self):
+        self.probe.side_effect = TimeoutError()
+        self.ssh.connect.side_effect = [None, gui.paramiko.AuthenticationException("Authentication timeout."), None]
+        history = self.perform("reboot", [RESET, VERSION])
+        self.assertIn("reboot=connected", history)
+        self.assertEqual([x.kwargs["port"] for x in self.ssh.connect.call_args_list], [31, 31, 31])
+
+    def test_reconnect_respects_remaining_budget(self):
+        self.probe.side_effect = TimeoutError()
+
+        def delayed(*_, **kwargs):
+            if self.clock.monotonic() == 5:
+                self.advance(141)
+                raise TimeoutError()
+            if self.clock.monotonic() > 0:
+                self.assertEqual(kwargs["timeout"], 1)
+                self.advance(1)
+
+        self.ssh.connect.side_effect = delayed
+        history = self.perform("reboot", [RESET])
+        self.assertEqual(self.clock.monotonic(), 150)
+        self.assertEqual(self.ssh.connect.call_count, 3)
+        self.assertIn("reboot=timeout", history)
+        self.assertIsNone(self.pool.client)
+        self.remote.assert_called_once()
+
+    def test_transport_caps_negotiation_and_auth_at_deadline(self):
+        conn = gui.LoginTransport.__new__(gui.LoginTransport)
+        conn.phase = lambda _: None
+        conn.deadline = 150
+        conn.banner_timeout = conn.auth_timeout = 30
+        self.clock.monotonic.return_value = 120
+        with patch.object(gui.paramiko.Transport, "start_client") as negotiate:
+            conn.start_client(timeout=4)
+            negotiate.assert_called_once_with(event=None, timeout=30)
+        self.clock.monotonic.return_value = 149
+        with patch.object(gui.paramiko.Transport, "auth_password"):
+            conn.auth_password("root", "secret123")
+            self.assertEqual(conn.auth_timeout, 1)
+        self.clock.monotonic.return_value = 149.5
+        with patch.object(gui.paramiko.Transport, "auth_interactive"):
+            conn.auth_interactive("root", lambda *_: [])
+            self.assertEqual(conn.auth_timeout, 0.5)
+
+    def test_reconnect_reuses_resolved_peer_and_host_key_name(self):
+        self.pool.port = 31
+        self.pool.peer = (gui.socket.AF_INET6, ("fe80::1", 31, 0, 3))
+        peer = self.pool.peer
+        self.remote.side_effect = [RESET, VERSION]
+        with patch.object(gui, "open_peer") as dial:
+            gui.restart(self.pool, self.ssh, "configured-name", "secret123", None)
+            dial.assert_called_once_with(peer, 4)
+            self.ssh.connect.assert_called_once()
+            self.assertEqual(self.ssh.connect.call_args.args[0], "configured-name")
+            self.assertEqual(self.ssh.connect.call_args.kwargs["port"], 31)
+            self.assertIs(self.ssh.connect.call_args.kwargs["sock"], dial.return_value)
+
     def test_dialog_languages_and_choices(self):
         def buttons(widget):
             for child in widget.winfo_children():

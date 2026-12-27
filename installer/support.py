@@ -8,6 +8,7 @@ import locale
 import json
 import re
 import socket
+import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -42,23 +43,43 @@ def port_choice(text):
     return None if text.strip().lower() in ("auto", "авто") else parse_ssh_port(text)
 
 
-def detect_ssh(host):
+def detect_ssh(host, report=lambda *_: None):
     # Reuse the socket so the server banner is consumed by Paramiko.
-    for port in (22, 31):
-        try:
-            sock = socket.create_connection((host, port), timeout=3)
-        except socket.gaierror:
-            raise
-        except OSError:
-            continue
-        try:
-            banner = sock.recv(4, socket.MSG_PEEK)
-            if banner and b"SSH-".startswith(banner):
-                return port, sock
-        except OSError:
-            pass
-        sock.close()
-    raise ConnectionRefusedError("22/31")
+    waiting = None
+    try:
+        for port in (22, 31):
+            started = time.monotonic()
+            try:
+                sock = socket.create_connection((host, port), timeout=3)
+            except OSError as error:
+                report(port, "tcp", started, type(error).__name__)
+                if isinstance(error, socket.gaierror):
+                    raise
+                continue
+            report(port, "tcp", started, "ok")
+            started = time.monotonic()
+            try:
+                banner = sock.recv(4, socket.MSG_PEEK)
+            except TimeoutError:
+                report(port, "banner", started, "probe_timeout")
+                if waiting is None:
+                    waiting = port, sock
+                    continue
+            except OSError as error:
+                report(port, "banner", started, type(error).__name__)
+            else:
+                if banner and b"SSH-".startswith(banner):
+                    report(port, "banner", started, "ok")
+                    return port, sock
+                report(port, "banner", started, "not_ssh")
+            sock.close()
+        if waiting is not None:
+            result, waiting = waiting, None
+            return result
+        raise ConnectionRefusedError("22/31")
+    finally:
+        if waiting is not None:
+            waiting[1].close()
 
 
 def app_data():
@@ -179,6 +200,14 @@ class HostStoreError(Exception):
     pass
 
 
+def auth_timed_out(error):
+    return isinstance(error, paramiko.AuthenticationException) and "timeout" in str(error).lower()
+
+
+def banner_failed(error):
+    return isinstance(error, paramiko.SSHException) and str(error).startswith("Error reading SSH protocol banner")
+
+
 def diagnosis(error, stage, port=DEFAULT_SSH_PORT):
     if isinstance(error, (HostChanged, paramiko.BadHostKeyException)):
         return tr("NBT key changed. Connection blocked. Verify the car and address. See README before resetting trust.",
@@ -190,7 +219,7 @@ def diagnosis(error, stage, port=DEFAULT_SSH_PORT):
         return tr("NBT command failed or the session ended. Check iDrive and reconnect before retrying.",
                   "Ошибка команды NBT или сеанс прерван. Проверьте iDrive и повторно подключитесь.")
     if isinstance(error, paramiko.AuthenticationException):
-        if "timeout" in str(error).lower():
+        if auth_timed_out(error):
             return tr("SSH authentication timed out. Retry when NBT is ready.",
                       "Истекло время авторизации SSH. Дождитесь загрузки NBT.")
         return tr("SSH login failed. Check the root password, keyboard layout and password login.",
@@ -206,6 +235,9 @@ def diagnosis(error, stage, port=DEFAULT_SSH_PORT):
     if isinstance(error, ConnectionRefusedError) or number == 10061:
         return tr(f"Port {port} refused the connection. Check the NBT address and enable SSH.",
                   f"Порт {port} отклонил подключение. Проверьте адрес NBT и включён ли SSH.")
+    if banner_failed(error):
+        return tr(f"No valid SSH banner on port {port}. Wait for iDrive or check the port.",
+                  f"Нет корректного приветствия SSH на порту {port}. Дождитесь загрузки iDrive или проверьте порт.")
     if isinstance(error, (paramiko.SSHException, EOFError, ConnectionResetError)):
         return tr(f"SSH handshake failed. Check that port {port} serves SSH and iDrive has finished starting.",
                   f"Не удалось согласовать SSH. Проверьте службу SSH на порту {port} и дождитесь запуска iDrive.")
