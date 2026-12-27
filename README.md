@@ -21,7 +21,7 @@ NBTxDrive adds **Vehicle information → xDrive** to the original BMW NBT. Openi
 
 **Auto** checks ports 22 and 31 by default. You can enter any port from 1 to 65535 manually. The installer remembers the address and port selection mode. It never saves the password.
 
-**Test connection** also checks the Plugins directory. If unavailable, let iDrive finish starting and check again. Report the exact message if it persists.
+**Connect** keeps the SSH session open, reads the installed plugin and automatically checks compatibility without installing or switching. If Plugins is unavailable, let iDrive finish starting and retry; first installation can safely create a missing Plugins directory.
 
 Wait for the switching result. If an ECU times out or the state is unconfirmed, avoid repeated commands. Use **Save logs** before restarting NBT. The file includes installer and plugin versions, request timings, the last ten attempts and the latest polling and switching errors. Extra LMV readings reflect export time. An ECU response alone cannot establish mechanical disengagement.
 
@@ -29,17 +29,19 @@ Wait for the switching result. If an ECU times out or the state is unconfirmed, 
 
 The installer supports English and Russian. Confirmation phrases and exported NBT logs stay unchanged.
 
-- **Test connection** checks root access over SSH on the selected port and reads the version from the plugin XML without querying vehicle modules. A dash means no reading yet. An unknown version means the installer could not identify the installed version.
-- **Check for updates** queries public GitHub releases including betas. **Open release** opens the download page. Updates are manual. NBT access works offline.
+- **Connect** checks root access on the selected port and identifies the ECU software. A dash means no reading yet. The SSH session stays available for later actions; **Disconnect** closes it. **More** contains re-check, file verification and offline installer history.
+- The update card checks public GitHub releases on launch and shows the check time. Stable installers check stable releases; beta installers may see betas. Click ↻ to refresh. **Update** downloads the matching platform ZIP, checks size and SHA-256, extracts and launches a separate new desktop copy after confirmation. The old copy is preserved. No update is installed on NBT by this action. NBT access works offline.
 - For a timeout, check NBT power, ENET, Ethernet settings and the address. For a refused connection, check that SSH is listening on the selected port. For a login failure, check the root password and keyboard layout.
 
 ## Check your car first
 
-1. Park the vehicle. Connect your PC or Mac to the car over ENET. You need SSH access to the NBT and its root password. SSH can be enabled independently for free. This project covers NBTxDrive only.
+1. Park the vehicle. Connect your PC or Mac to the car over ENET. You need SSH access to the NBT and its root password. If SSH is unavailable, **More → SSH access** offers an optional separately supplied, hash-pinned NBT Tool provider for authorized original NBT only; see [installer design](docs/INSTALLER-UX.md). It requires existing Python and is not bundled. Opening must be confirmed after a read-only identity check.
 2. Open the extracted installer. It includes an SSH client. Enter the **NBT address** (default `169.254.199.99`) and **Root password**. Use a trusted direct connection on first use. The installer automatically remembers the SSH fingerprint per address and blocks changed keys. When replacing the NBT or switching cars at the same address, independently verify the new device first. Then close the installer and rename `%LOCALAPPDATA%\NBTxDrive\hosts` to reset all saved fingerprints.
-3. Click **Check compatibility**. Copy the three software IDs next to DSC, LMV and EGS. On the 40e, also check the EME ID. See the [compatibility matrix](COMPATIBILITY.md).
+3. Click **Connect** to check compatibility automatically. Use **More → Check compatibility again** if needed. Copy the three software IDs next to DSC, LMV and EGS. On the 40e, also check the EME ID. See the [compatibility matrix](COMPATIBILITY.md).
 
-![Windows installer](images/installer.jpg)
+![Earlier Windows installer](images/installer.jpg)
+
+*The test branch has a simplified installer layout; the published v0.2.3 release still has the previous UI.*
 
 | Installer result | What to do |
 | --- | --- |
@@ -47,12 +49,12 @@ The installer supports English and Russian. Confirmation phrases and exported NB
 | Diagnostic only | Type `I CONFIRM` to install for diagnostics. Switching is blocked. |
 | Identification failed | An ID could not be read. Installation and switching are blocked. Check the connection and retry. |
 
-After the check, click **Save logs** while parked in P. On the 40e, record the READY indication and whether the petrol engine is running. On other vehicles, leave the engine idling. Then click **Request compatibility** to open a GitHub draft with the installer version and three IDs. Missing IDs appear as `Unknown`. Edit the title, add your vehicle and year, and attach the required `.log` file manually. Remove VIN, serial numbers, credentials and personal information before uploading.
+After the check, click **Save logs** while parked in P. On the 40e, record the READY indication and whether the petrol engine is running. On other vehicles, leave the engine idling. Then choose **More → Request compatibility** to open a GitHub draft with the installer version and three IDs. Missing IDs appear as `Unknown`. Edit the title, add your vehicle and year, and attach the required `.log` file manually. Remove VIN, serial numbers, credentials and personal information before uploading.
 
 ## Install and open the menu
 
 1. Click **Install / Update**. The installer checks the IDs again. Wait for `Installation verified. Restart iDrive.`
-2. Choose **Yes** to restart now or **Later** to use **Reboot HU** when ready. The installer waits for SSH on the same port. If it times out, use **Test connection** once NBT has started.
+2. Choose **Yes** to restart now or **Later** to use **Restart NBT** when ready. The installer waits for SSH on the same port. If it times out, use **Connect** once NBT has started.
 3. Open **Vehicle information → xDrive**. Wait for the first line to show the current status. Reopen the menu to refresh the status.
 
 ## BMW X5 xDrive40e (F15)
@@ -68,13 +70,13 @@ In **Vehicle information → xDrive → Settings**, **Check selector in P** is e
 ## Verify files and update
 
 1. Park and confirm the status is already **xDrive ON** before leaving the menu. Otherwise postpone the update. Save any logs you need before restarting.
-2. **Verify files** compares all seven installed files with this installer and checks executable permissions. See the log for differences. Differences are expected across versions. Use the matching installer to verify an older release.
+2. **More → Verify files** compares all seven installed files with this installer and checks executable permissions. See the log for differences. Differences are expected across versions. Use the matching installer to verify an older release.
 3. Click **Install / Update** and confirm the replacement. Compatibility is checked again. No uninstall is needed. Matching files are left untouched. Reinstalling the same version repairs missing or changed files. Recognised newer versions cannot be downgraded.
 4. Wait for verification to finish before rebooting. Keep power connected. The temporary previous directory is removed after successful verification. If disconnected, reconnect and verify files. For an unfinished update, retry **Install / Update** with the same package. If the warning persists, save the message and leave the plugin installed.
 
 ## Installer history
 
-**Save logs** includes an `installer session` section with timings, file checks, restart responses and SSH errors. History stays in memory until you quit or use another address or port. To export installer history without contacting NBT, clear the password field and select **Save logs**.
+**Save logs** includes an `installer session` section with timings, file checks, restart responses and SSH errors. History stays in memory until you quit or use another address or port. To export installer history without contacting NBT, choose **More → Save installer log**. When disconnected, **Save logs** exports the local history only, without contacting NBT.
 
 ## Troubleshooting and removal
 
