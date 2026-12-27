@@ -21,6 +21,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from zipfile import ZipFile
 
 import paramiko
+import updater
 
 from support import (DEFAULT_SSH_PORT, HostChanged, HostStoreError, auth_timed_out, banner_failed, diagnosis, display_reply,
                      installed_version, latest_release, tr, update_error, version_key)
@@ -192,44 +193,105 @@ def ask(kind, text):
 
 def fetch_update():
     try:
-        events.put(("update", latest_release(), None))
+        events.put(("update", updater.latest_update(VERSION), None))
     except Exception as error:
         events.put(("update", None, update_error(error)))
 
 
 def check_update():
+    global checking_update, update_candidate
+    if checking_update or busy:
+        return
+    checking_update = True
+    update_candidate = None
     update_button.configure(state="disabled")
     release_button.pack_forget()
     release_tag.set("")
-    latest.set(tr("Checking GitHub…", "Проверка GitHub…"))
+    latest.set(tr("Checking for updates…", "Проверяем обновления…"))
     threading.Thread(target=fetch_update, daemon=True).start()
 
 
-def show_update(tag, error):
-    update_button.configure(state="normal")
-    if error or not tag:
-        latest.set(tr("GitHub unavailable", "Нет данных GitHub"))
-        log(error or tr("No releases found.", "Релизы не найдены."))
-        return
-    release_tag.set(tag)
-    latest.set(f"GitHub  {tag}")
-    if version_key(tag) > version_key(VERSION):
-        log(tr("New installer available: ", "Доступен новый установщик: ") + tag)
-    elif tag == VERSION:
-        log(tr("The installer is up to date.", "У вас последняя версия установщика."))
+def show_update(candidate, error):
+    global checking_update, update_candidate
+    checking_update = False
+    update_candidate = None
+    stamp = datetime.now().astimezone().strftime("%d.%m.%Y %H:%M")
+    suffix = tr(" · Checked ", " · Проверено ") + stamp
+    if error or candidate is None:
+        latest.set(tr("Could not check updates", "Не удалось проверить обновления") + suffix)
+        log(error or tr("No eligible releases found.", "Подходящие релизы не найдены."))
     else:
-        log(tr("This installer is newer than the published release.", "Этот установщик новее опубликованного релиза."))
-    release_button.configure(command=lambda: webbrowser.open_new_tab(
-        "https://github.com/SFGtoha/NBTxDrive/releases/tag/" + tag))
-    release_button.pack(side="right", padx=6)
-    compare_plugin()
+        release_tag.set(candidate.tag)
+        if version_key(candidate.tag) > version_key(VERSION):
+            if candidate.usable:
+                update_candidate = candidate
+                latest.set(tr("Update available: ", "Доступно обновление: ") + candidate.tag + suffix)
+                release_button.pack(side="right", padx=6)
+            else:
+                latest.set(tr("New release without a verified package for this platform: ",
+                              "Новый релиз без проверенного пакета для этой платформы: ") + candidate.tag + suffix)
+        elif candidate.tag == VERSION:
+            latest.set(tr("Installer is up to date", "Установщик актуален") + suffix)
+        else:
+            latest.set(tr("Installer is newer than the published release", "Установщик новее опубликованного релиза") + suffix)
+        compare_plugin()
+    refresh_controls()
 
 
 def compare_plugin():
     tag = release_tag.get()
-    if installed.get().startswith("v") and tag:
-        if version_key(installed.get()) < version_key(tag):
+    current = installed.get()
+    if current.startswith("v") and tag:
+        if version_key(current) < version_key(tag):
             log(tr("A newer plugin is available: ", "Доступно обновление плагина: ") + tag)
+
+
+def download_update(candidate):
+    try:
+        path = updater.prepare_update(candidate, VERSION)
+        events.put(("update-ready", path, None))
+    except Exception as error:
+        # Do not log paths, URLs, credentials or arbitrary remote responses.
+        events.put(("update-ready", None, tr("Update could not be downloaded or verified. The current installer is unchanged.",
+                                             "Не удалось скачать или проверить обновление. Текущий установщик не изменён.")))
+
+
+def start_installer_update():
+    global busy
+    if busy or checking_update or update_candidate is None:
+        return
+    candidate = update_candidate
+    question = tr(f"Download and launch {candidate.tag}? The current installer will close after the new copy is ready. The old copy is preserved.",
+                  f"Скачать и запустить {candidate.tag}? Текущий установщик закроется после подготовки нового. Старая копия сохранится.")
+    if not messagebox.askyesno(tr("Update installer", "Обновление установщика"), question, default="no", parent=window):
+        return
+    busy = True
+    for widget in (host, password, ssh_port):
+        widget.configure(state="disabled")
+    latest.set(tr("Downloading and verifying…", "Скачиваем и проверяем…"))
+    refresh_controls()
+    threading.Thread(target=download_update, args=(candidate,), daemon=True).start()
+
+
+def finish_installer_update(path, error):
+    global busy
+    if not error:
+        try:
+            # Close the car session if and only if a verified update is ready.
+            session.close()
+            updater.launch_update(path)
+            window.destroy()
+            return True
+        except Exception:
+            error = tr("New installer could not start. The old copy is preserved.",
+                       "Не удалось запустить новый установщик. Старая копия сохранена.")
+    busy = False
+    for widget in (host, password, ssh_port):
+        widget.configure(state="normal")
+    latest.set(tr("Update failed. Retry when ready.", "Обновление не удалось. Повторите попытку."))
+    log(error)
+    refresh_controls()
+    return False
 
 
 class SSHSession:
@@ -643,6 +705,8 @@ def refresh_controls():
     for key, index in advanced_indices.items():
         advanced_menu.entryconfigure(index, state="normal" if states[key] else "disabled")
     connection.configure(text=tr("Disconnect", "Отключиться") if port else tr("Connect", "Подключиться"))
+    update_button.configure(state="normal" if not busy and not checking_update else "disabled")
+    release_button.configure(state="normal" if not busy and update_candidate is not None else "disabled")
 
 
 def refresh_link():
@@ -785,6 +849,9 @@ def poll():
                     log(tr("Could not save address and port.", "Не удалось сохранить адрес и порт."))
             elif kind == "update":
                 show_update(*args)
+            elif kind == "update-ready":
+                if finish_installer_update(*args):
+                    return
             elif kind == "installed":
                 installed.set(args[0])
                 compare_plugin()
@@ -855,6 +922,8 @@ if __name__ == "__main__":
     window = tk.Tk()
     window.title(tr("NBTxDrive Installer ", "Установщик NBTxDrive ") + VERSION)
     busy = False
+    checking_update = False
+    update_candidate = None
     previously_connected = False
     style = ttk.Style(window)
     style.theme_use("clam")
@@ -890,7 +959,7 @@ if __name__ == "__main__":
     ttk.Label(versions, textvariable=latest, style="Card.TLabel", wraplength=400).pack(side="left", fill="x", expand=True)
     update_button = ttk.Button(versions, text="↻", width=3, command=check_update)
     update_button.pack(side="right")
-    release_button = ttk.Button(versions, text=tr("Open release", "Открыть релиз"))
+    release_button = ttk.Button(versions, style="Primary.TButton", text=tr("Update", "Обновить"), command=start_installer_update)
 
     fields = ttk.Frame(frame, style="Card.TFrame", padding=14)
     fields.pack(fill="x", pady=(12, 0))
