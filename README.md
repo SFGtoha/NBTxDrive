@@ -36,9 +36,13 @@ The installer supports English and Russian. Confirmation phrases and exported NB
 
 ## Check your car first
 
-1. Park the vehicle. Connect your PC or Mac to the car over ENET. You need SSH access to the NBT and its root password. If SSH is unavailable, choose **Open SSH** (also in **More → SSH access**). The complete desktop package includes an independently packaged SSH companion; no separate Python installation or file selection is needed. Opening is limited to authorized original NBT, after a read-only identity check and confirmation.
-2. Open the extracted installer. It includes an SSH client. Enter the **NBT address** (default `169.254.199.99`) and **Root password**. Use a trusted direct connection on first use. The installer automatically remembers the SSH fingerprint per address and blocks changed keys. When replacing the NBT or switching cars at the same address, independently verify the new device first. Then close the installer and rename `%LOCALAPPDATA%\NBTxDrive\hosts` to reset all saved fingerprints.
-3. Click **Connect** to check compatibility automatically. Use **More → Check compatibility again** if needed. Copy the three software IDs next to DSC, LMV and EGS. On the 40e, also check the EME ID. See the [compatibility matrix](COMPATIBILITY.md).
+1. Park the vehicle and connect your PC or Mac to the NBT over ENET.
+2. Extract the entire ZIP and open the installer. Enter the **NBT address** (default `169.254.199.99`) and **Root password**.
+3. Click **Connect**. The installer checks compatibility automatically after signing in. Use **More → Check compatibility again** to repeat the check. See the [compatibility matrix](COMPATIBILITY.md).
+
+If the installer reports that SSH is unavailable, see **More → SSH access…**. The SSH companion in the archive is for authorized original NBT units.
+
+On first use, connect directly to the intended NBT. The installer stores its SSH fingerprint by address and blocks changed keys. If you have replaced the NBT or switched cars at the same address, verify the identity of the new unit independently. Then close the installer and rename the `hosts` folder to reset saved fingerprints. The folder is in `%LOCALAPPDATA%\NBTxDrive` on Windows and `~/Library/Application Support/NBTxDrive` on macOS.
 
 ![New NBTxDrive Windows installer](images/installer-v024-en.png)
 
@@ -51,7 +55,7 @@ The installer supports English and Russian. Confirmation phrases and exported NB
 | Diagnostic only | Type `I CONFIRM` to install for diagnostics. Switching is blocked. |
 | Identification failed | An ID could not be read. Installation and switching are blocked. Check the connection and retry. |
 
-After the check, click **Save logs** with the vehicle safely stationary, in P for automatic gearboxes or neutral for manuals. On the 40e, record the READY indication and whether the petrol engine is running. On other vehicles, leave the engine idling. Then choose **More → Request compatibility** to open a GitHub draft with the installer version and three IDs. Missing IDs appear as `Unknown`. Edit the title, add your vehicle and year, and attach the required `.log` file manually. Remove VIN, serial numbers, credentials and personal information before uploading.
+After the check, click **Save logs** with the vehicle safely stationary, in P for automatic gearboxes or neutral for manuals. On the 40e, record whether READY is displayed and whether the petrol engine is running. On other vehicles, leave the engine idling. **More → Request compatibility** opens a GitHub draft with the installer version and the DSC, LMV and EGS IDs. Missing IDs appear as `Unknown`. Add the vehicle model, year and NBT software version if known, then attach the `.log` file. On the 40e, include the EME ID from the log if available. Remove VIN, serial numbers, credentials and personal information before uploading.
 
 ## Install and open the menu
 
