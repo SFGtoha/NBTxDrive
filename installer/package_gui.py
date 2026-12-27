@@ -51,6 +51,8 @@ if mac:
     import sysconfig
     files[third + "Python-LICENSE.txt"] = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"
     files[third + "Tk-license.terms"] = installer / "Tk-license.terms"
+    if platform.machine() == "x86_64":
+        files[third + "OpenSSL-LICENSE.txt"] = installer / "build/openssl-license.txt"
 else:
     python = Path(sys.base_prefix)
     files[third + "Python-LICENSE.txt"] = python / "LICENSE.txt"
