@@ -5,7 +5,7 @@ from collections import deque
 import time
 import socket
 from datetime import datetime, timezone
-from support import app_data, drive_state
+from support import app_data, drive_state, gearbox_label
 import io
 import queue
 import re
@@ -333,6 +333,7 @@ class SSHSession:
                     r"|(?:MISSING|DIFF|PERMISSIONS): [\w.-]{1,80}|PLUGINS_[A-Z_]+|ABSENT|UNKNOWN"
                     r"|XDRIVE STATUS (?:Verified|Diagnostic only|Identification failed)"
                     r"|ETCH_(?:CLEAR 214|UNKNOWN|CONFLICT 214 [A-Za-z0-9._-]{1,80})"
+                    r"|XDRIVE GEARBOX (?:Automatic|Manual candidate|Unknown)"
                     r"|(?:->|<-) \(\d+\):(?: [0-9A-F]{2}){1,16}|reset accepted \(51 01\), rebooting"
                     r"|reset refused: 7F 11 [0-9A-F]{2}|no reset sent \(-n\)|unexpected answer, \d+ bytes)", line):
                     self.record(line)
@@ -969,7 +970,7 @@ def poll():
                 if match:
                     status.set(tr(match[1], {"Verified": "Совместимость подтверждена",
                                              "Diagnostic only": "Только диагностика",
-                                             "Identification failed": "Блоки не определены"}[match[1]]))
+                                             "Identification failed": "Блоки не определены"}[match[1]]) + " · " + gearbox_label(text))
                     snapshot.set(drive_state(text) + datetime.now().strftime(" · %H:%M:%S"))
                     report_link.set(report_url(text))
                 else:

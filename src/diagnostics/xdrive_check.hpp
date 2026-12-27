@@ -2,6 +2,7 @@
 #include "compatibility.hpp"
 #include "egs_park.h"
 #include "eme_snapshot.h"
+#include "mt_diagnostic.hpp"
 #include "most_wait.hpp"
 
 namespace xdrive {
@@ -93,7 +94,30 @@ int check(bool snapshot) {
     }
     const bool hybrid = hybridEgs(ids[2]);
     const unsigned eme = hybrid ? readHybrid(most, target, snapshot) : 0;
+    unsigned ddeId = 0;
+    std::vector<uint8_t> neutral;
+    long long neutralAt = -1;
+    if (!ids[2] || snapshot) {
+        const std::vector<uint8_t> identity = readValue(most,target,0x12,0x22,0xF150);
+        if (snapshot) printRaw("DDE F150",identity);
+        if (identity.size()>=6 && identity[0]==0x62 && identity[1]==0xF1 && identity[2]==0x50)
+            ddeId=softwareId(identity,3);
+        neutral=readValue(most,target,0x12,0x22,0x402E);
+        neutralAt=millis();
+        printRaw("DDE 402E",neutral);
+        DdeNeutral state;
+        if (neutralRecord(neutral,state))
+            printf("SNAPSHOT DDE neutral=%u learned=%u clutch=%u engine=%u window=%u duty=%u learned_duty=%u\n",
+                   state.neutral,state.learned,state.clutch,state.engine,state.in_learning_window,
+                   state.current_centi_percent,state.learned_centi_percent);
+        else puts("SNAPSHOT DDE neutral record unknown");
+    }
+    const GearboxEvidence gearbox=gearboxEvidence(ids[2],ddeId,neutral);
+    printf("XDRIVE GEARBOX %s\n",gearboxName(gearbox));
     const char* profile = compatibility(ids[0], ids[1], ids[2], eme);
+    // Read-only candidate support. Diagnostic installation remains possible,
+    // but the unchanged switch worker still requires an explicitly verified EGS.
+    if (gearbox==GearboxManualCandidate && conventionalPair(ids[0],ids[1])) profile="Diagnostic only";
     printf("XDRIVE STATUS %s\n", profile);
     if (snapshot) {
         printRaw("DSC DBE1", readValue(most, target, 0x29, 0x22, 0xDBE1));
@@ -104,6 +128,10 @@ int check(bool snapshot) {
         const std::vector<uint8_t> speed = readValue(most, target, 0x12, 0x01, 0x0D);
         printRaw("speed PID 0D", speed);
         if (speed.size() == 3 && speed[0] == 0x41) printf("SNAPSHOT speed %u km/h\n", (unsigned)speed[2]);
+        const long long now=millis();
+        const bool fresh=neutralAt>=0 && now>=neutralAt && now-neutralAt<=2000;
+        printf("SNAPSHOT MT dry_run=%s switch_authorized=0\n",
+               mtDryRun(ids[0],ids[1],ids[2],ddeId,neutral,rpm,speed,fresh) ? "candidate_neutral" : "blocked");
         const std::vector<uint8_t> selector = readValue(most, target, 0x18, 0x22, 0xDA27);
         printRaw("EGS DA27 selector", selector);
         if (!selector.empty() && egsPark(ids[2], &selector[0], selector.size())) {

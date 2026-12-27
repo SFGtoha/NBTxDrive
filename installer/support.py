@@ -281,6 +281,15 @@ def display_reply(text):
         text = text.replace(prefix + ": ", label + ": ")
     return "\n".join(translations.get(line, line) for line in text.splitlines())
 
+def gearbox_label(text):
+    values=re.findall(r"^XDRIVE GEARBOX (Automatic|Manual candidate|Unknown)$", text.replace("\r", ""), re.MULTILINE)
+    if len(values)!=1 or values[0]=="Unknown":
+        return tr("Gearbox unknown", "КПП неизвестна")
+    if values[0]=="Automatic":
+        return tr("Automatic gearbox", "АКПП")
+    return tr("Manual gearbox candidate (diagnostic only)", "МКПП предположительно (только диагностика)")
+
+
 def drive_state(text):
     """Last readout from the same check, never infer state from Verified alone."""
     def byte(name):

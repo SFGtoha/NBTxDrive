@@ -275,6 +275,12 @@ class UpdateGUI(unittest.TestCase):
                 if len(expected) == 2:
                     self.assertEqual(remote.call_args.args[2], version)
 
+    def test_gearbox_label_never_marks_candidate_verified(self):
+        self.assertIn(gui.tr("candidate", "предположительно"), gui.gearbox_label("XDRIVE GEARBOX Manual candidate"))
+        self.assertEqual(gui.gearbox_label("XDRIVE GEARBOX Automatic"), gui.tr("Automatic gearbox", "АКПП"))
+        self.assertEqual(gui.gearbox_label("XDRIVE GEARBOX Manual candidate\nXDRIVE GEARBOX Automatic"), gui.tr("Gearbox unknown", "КПП неизвестна"))
+        self.assertEqual(gui.gearbox_label(""),gui.tr("Gearbox unknown", "КПП неизвестна"))
+
     def test_drive_status(self):
         for pair, result in [("01/20", "ON"), ("00/28", "OFF"), ("00/70", "OFF"), ("00/E8", "OFF"),
                              ("01/E0", "Unknown"), ("00/E0", "Standby"), ("00/60", "Fallback")]:
