@@ -35,6 +35,14 @@ for name in ("NOTICE.md", "LICENSE", "LICENSE.NBT-AAD.md", "LICENSE.iDriveDeck")
     files["Docs/Licenses/" + name] = repo / name
 for name in ("nbt_reset.c", "hsfz.h", "LICENSE-GPL-3.0.txt"):
     files["Docs/nbt_reset-source/" + name] = installer / "reboot" / name
+# Companion is a separate program with complete pinned corresponding sources.
+provider = installer / "build" / "ssh-provider"
+provider_binary = provider / ("nbt-ssh-access" if mac else "nbt-ssh-access.exe")
+from ssh_access import companion_bytes
+companion_bytes(provider_binary, provider / "ssh-provider.sha256")
+files["Docs/SSH/" + provider_binary.name] = provider_binary
+for name in ("nbt_ssh_open.py", "vpn_link.py", "LICENSE"):
+    files["Docs/SSH/Source/" + name] = provider / "Source" / name
 third = "Docs/Licenses/third-party/"
 if mac:
     import sysconfig
@@ -66,7 +74,7 @@ with tempfile.TemporaryDirectory() as tmp:
             guide = re.sub(r"images/([\w.-]+)", r"https://raw.githubusercontent.com/SFGtoha/NBTxDrive/main/images/\1", guide)
             dest.write_text(guide, encoding="utf-8")
         else:
-            shutil.copyfile(path, dest)
+            shutil.copy2(path, dest)
     if mac:
         # Preserve bundle permissions, symlinks and signatures.
         subprocess.run(["ditto", dist / app, stage / app], check=True)

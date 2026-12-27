@@ -35,7 +35,7 @@ The installer supports English and Russian. Confirmation phrases and exported NB
 
 ## Check your car first
 
-1. Park the vehicle. Connect your PC or Mac to the car over ENET. You need SSH access to the NBT and its root password. If SSH is unavailable, **More → SSH access** offers an optional separately supplied, hash-pinned NBT Tool provider for authorized original NBT only; see [installer design](docs/INSTALLER-UX.md). It requires existing Python and is not bundled. Opening must be confirmed after a read-only identity check.
+1. Park the vehicle. Connect your PC or Mac to the car over ENET. You need SSH access to the NBT and its root password. If SSH is unavailable, choose **Open SSH** (also in **More → SSH access**). The complete desktop package includes an independently packaged SSH companion; no separate Python installation or file selection is needed. Opening is limited to authorized original NBT, after a read-only identity check and confirmation.
 2. Open the extracted installer. It includes an SSH client. Enter the **NBT address** (default `169.254.199.99`) and **Root password**. Use a trusted direct connection on first use. The installer automatically remembers the SSH fingerprint per address and blocks changed keys. When replacing the NBT or switching cars at the same address, independently verify the new device first. Then close the installer and rename `%LOCALAPPDATA%\NBTxDrive\hosts` to reset all saved fingerprints.
 3. Click **Connect** to check compatibility automatically. Use **More → Check compatibility again** if needed. Copy the three software IDs next to DSC, LMV and EGS. On the 40e, also check the EME ID. See the [compatibility matrix](COMPATIBILITY.md).
 

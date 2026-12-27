@@ -96,8 +96,7 @@ class AccessTests(unittest.TestCase):
             calls.append(args)
             dest=Path(args[args.index("--json")+1]); dest.write_text(json.dumps(reply()))
             return Mock(returncode=3)
-        with patch.object(a,"provider_sources",return_value={"nbt_ssh_open.py":b"mock","vpn_link.py":b"mock"}), \
-             patch.object(a,"python_command",return_value=["python"]),patch.object(a.subprocess,"run",side_effect=run):
+        with patch.object(a,"companion_bytes",return_value=b"mock"), patch.object(a.subprocess,"run",side_effect=run):
             p._invoke("check",GATEWAY)
             p._invoke("open",GATEWAY,BTLD)
         check,opening=calls
@@ -107,7 +106,21 @@ class AccessTests(unittest.TestCase):
         self.assertIn("--expect-btld",opening)
         self.assertNotIn("--checked",opening)
         self.assertEqual(opening[opening.index("--vpn")+1],"off")
-        self.assertEqual(check[0:4],["python","-E","-s","-S"])
+        self.assertEqual(Path(check[0]).name,"nbt_ssh_open.py")
+        self.assertNotIn("python",check[0:1])
+
+    def test_bundled_companion_hash_and_missing(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); binary=root/"nbt-ssh-access.exe"; digest=root/"ssh-provider.sha256"
+            binary.write_bytes(b"fixture")
+            digest.write_text(hashlib.sha256(b"fixture").hexdigest())
+            self.assertEqual(a.companion_bytes(binary,digest),b"fixture")
+            with patch.object(a,"companion_paths",return_value=(binary,digest)):
+                self.assertEqual(a.bundled_provider(HU,LOCAL).path,binary)
+                binary.write_bytes(b"changed")
+                with self.assertRaises(a.AccessError):a.bundled_provider(HU,LOCAL)
+                binary.unlink()
+                with self.assertRaises(a.AccessError):a.bundled_provider(HU,LOCAL)
 
     def test_auth_failure_does_not_offer_unlock(self):
         self.assertTrue(gui.ssh_port_not_found(ConnectionRefusedError()))

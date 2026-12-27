@@ -711,7 +711,7 @@ def access_work(provider):
 
 
 def start_ssh_access():
-    global busy, provider_path
+    global busy
     if busy or session.connected_port():
         return
     try:
@@ -720,27 +720,10 @@ def start_ssh_access():
     except ssh_access.AccessError as error:
         messagebox.showerror(tr("SSH access", "Доступ SSH"), ssh_access.display_error(error), parent=window)
         return
-    if not provider_path:
-        text = tr("SSH opening uses a separately supplied NBT Tool GPL-3.0 provider. Select its reviewed nbt_ssh_open.py alongside vpn_link.py (commit " + ssh_access.PROVIDER_REV[:8] + "). This installer checks both SHA-256 values, does not download or bundle the provider, and uses an existing Python installation. Open the official source page first?",
-                  "Открытие SSH выполняет отдельно предоставленный GPL-3.0 провайдер NBT Tool. Выберите проверенный файл nbt_ssh_open.py рядом с vpn_link.py (коммит " + ssh_access.PROVIDER_REV[:8] + "). Установщик сверит обе SHA-256, не скачивает и не включает провайдер, использует уже установленный Python. Открыть официальный источник?")
-        if messagebox.askyesno(tr("SSH access provider", "Провайдер SSH"), text, parent=window):
-            webbrowser.open_new_tab(ssh_access.PROVIDER_URL)
-        path = filedialog.askopenfilename(parent=window, title=tr("Select NBT Tool provider", "Выберите провайдер NBT Tool"),
-                                         filetypes=[("NBT Tool CLI", "nbt_ssh_open.py")])
-        if not path:
-            return
-        provider_path = path
     try:
-        ssh_access.provider_sources(provider_path)
-        provider = ssh_access.Provider(provider_path, hu, local)
+        provider = ssh_access.bundled_provider(hu, local)
     except ssh_access.AccessError as error:
-        provider_path = None
         messagebox.showerror(tr("SSH access", "Доступ SSH"), ssh_access.display_error(error), parent=window)
-        return
-    if not messagebox.askyesno(tr("ENET read-only check", "Проверка ENET"),
-        tr(f"Check original NBT at {hu} via local ENET {local}? No SSH opening is requested in this check.",
-           f"Проверить оригинальную NBT {hu} через локальный ENET {local}? На этом этапе открытие SSH не выполняется."),
-        default="no", parent=window):
         return
     busy = True
     for widget in (host, password, ssh_port):
@@ -1022,7 +1005,6 @@ if __name__ == "__main__":
     busy = False
     checking_update = False
     update_candidate = None
-    provider_path = None
     previously_connected = False
     style = ttk.Style(window)
     style.theme_use("clam")

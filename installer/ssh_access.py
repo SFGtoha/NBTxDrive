@@ -1,16 +1,11 @@
-"""Optional, separately supplied NBT Tool diagnostic access provider.
-
-The provider is not bundled or downloaded/executed automatically. Its exact
-upstream files are selected by the owner and checked before any invocation.
-This module owns only orchestration, not the GPL provider's unlock algorithm.
-"""
+"""Orchestration for a separately licensed, verified SSH companion executable."""
 from dataclasses import dataclass
 import hashlib
 import ipaddress
 import json
+import os
 from pathlib import Path
 import re
-import shutil
 import socket
 import subprocess
 import sys
@@ -26,6 +21,8 @@ PROVIDER_FILES = {
 }
 MAX_SOURCE = 256 * 1024
 MAX_REPLY = 64 * 1024
+MAX_BINARY = 80 * 1024 * 1024
+ROOT = Path(__file__).resolve().parent
 
 
 class AccessError(RuntimeError):
@@ -33,6 +30,7 @@ class AccessError(RuntimeError):
 
 
 _ACCESS_RU = {
+    "SSH companion missing or integrity check failed. Extract the complete installer package.": "Компонент SSH отсутствует или повреждён. Распакуйте полный архив установщика.",
     "Only an explicit ENET link-local IPv4 is supported.": "Поддерживается только явный локальный IPv4-адрес ENET.",
     "No matching ENET route.": "Не найден маршрут ENET. Проверьте кабель и сетевой адаптер.",
     "Select the pinned NBT Tool nbt_ssh_open.py source.": "Выберите проверенный файл nbt_ssh_open.py из NBT Tool.",
@@ -96,15 +94,38 @@ def provider_sources(path):
     return sources
 
 
-def python_command():
-    if not getattr(sys, "frozen", False):
-        return [sys.executable]
-    if sys.platform == "win32" and shutil.which("py.exe"):
-        return [shutil.which("py.exe"), "-3.12"]
-    python = shutil.which("python3")
-    if python:
-        return [python]
-    raise AccessError("Python 3.12 must already be installed for this optional provider.")
+def companion_paths():
+    name = "nbt-ssh-access.exe" if sys.platform == "win32" else "nbt-ssh-access"
+    if getattr(sys, "frozen", False):
+        executable = Path(sys.executable).resolve()
+        base = executable.parents[3] if sys.platform == "darwin" else executable.parent
+        return base / "Docs" / "SSH" / name, ROOT / "ssh-provider.sha256"
+    build = ROOT / "build" / "ssh-provider"
+    return build / name, build / "ssh-provider.sha256"
+
+
+def companion_bytes(binary, digest_file):
+    failure = "SSH companion missing or integrity check failed. Extract the complete installer package."
+    try:
+        if binary.is_symlink() or digest_file.is_symlink():
+            raise AccessError(failure)
+        with digest_file.open("rb") as stream:
+            digest = stream.read(80).decode("ascii").strip()
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise AccessError(failure)
+        with binary.open("rb") as stream:
+            data = stream.read(MAX_BINARY + 1)
+        if not data or len(data) > MAX_BINARY or hashlib.sha256(data).hexdigest() != digest:
+            raise AccessError(failure)
+        return data
+    except (OSError, UnicodeError) as error:
+        raise AccessError(failure) from error
+
+
+def bundled_provider(host, local):
+    binary, digest = companion_paths()
+    companion_bytes(binary, digest)
+    return Provider(binary, host, local, digest_file=digest)
 
 
 @dataclass(frozen=True)
@@ -116,8 +137,9 @@ class AccessResult:
 
 
 class Provider:
-    def __init__(self, path, host, local, gateway=None):
+    def __init__(self, path, host, local, gateway=None, digest_file=None):
         self.path = Path(path)
+        self.digest_file = Path(digest_file) if digest_file else companion_paths()[1]
         self.host = link_local(host)
         self.local = link_local(local)
         self.gateway = link_local(gateway) if gateway else None
@@ -128,15 +150,15 @@ class Provider:
     def _invoke(self, action, gateway=None, btld=None):
         if action not in ("discover", "check", "open"):
             raise AccessError("Unsupported access operation.")
-        # Verify again and copy exactly the checked bytes into an isolated folder.
-        # Neither the provider nor a related module is imported into our process.
-        sources = provider_sources(self.path)
+        # Verify again; execute a private copy of exactly the checked bytes.
+        binary = companion_bytes(self.path, self.digest_file)
         with tempfile.TemporaryDirectory(prefix="nbtxdrive-access-") as tmp:
             root = Path(tmp)
-            for name, data in sources.items():
-                (root / name).write_bytes(data)
+            executable = root / self.path.name
+            executable.write_bytes(binary)
+            executable.chmod(0o700)
             destination = root / "reply.json"
-            args = python_command() + ["-E", "-s", "-S", str(root / "nbt_ssh_open.py"),
+            args = [str(executable),
                 "--" + action, "--local-ip", self.local, "--vpn", "off",
                 "--timeout", "8", "--pending-timeout", "20", "--wait", "20",
                 "--json", str(destination)]
@@ -148,7 +170,9 @@ class Provider:
                 # reported address immediately before attempting opening.
             try:
                 opts = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
-                completed = subprocess.run(args, cwd=root, stdin=subprocess.DEVNULL,
+                env = os.environ.copy()
+                env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+                completed = subprocess.run(args, cwd=root, env=env, stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=85, **opts)
                 if destination.is_symlink() or not destination.is_file():
                     raise AccessError("Provider returned no structured result. Do not retry opening automatically.")
