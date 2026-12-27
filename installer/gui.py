@@ -22,6 +22,7 @@ from zipfile import ZipFile
 
 import paramiko
 import updater
+import ssh_access
 
 from support import (DEFAULT_SSH_PORT, HostChanged, HostStoreError, auth_timed_out, banner_failed, diagnosis, display_reply,
                      installed_version, latest_release, tr, update_error, version_key)
@@ -612,6 +613,8 @@ def work(action, host, password, port=DEFAULT_SSH_PORT, session=None):
         if stage == "reconnect":
             events.put(("phase", tr("SSH recovery failed.", "Связь не восстановлена.")))
         events.put(("log", diagnosis(error, stage, port or "22/31")))
+        if action == "connect" and stage == "connect" and ssh_port_not_found(error):
+            events.put(("ssh-assist",))
         if action == "logs":
             events.put(("log", tr("NBT unavailable. Saving installer history only.",
                                   "NBT недоступна. Сохраняется только журнал установщика.")))
@@ -682,10 +685,94 @@ def log(text):
         activity_line.set(lines[-1][:240])
 
 
+def ssh_port_not_found(error):
+    if isinstance(error, ConnectionRefusedError):
+        return True
+    if isinstance(error, paramiko.ssh_exception.NoValidConnectionsError):
+        return bool(error.errors) and all(isinstance(err, ConnectionRefusedError) for err in error.errors.values())
+    return False
+
+
+def access_work(provider):
+    try:
+        checked = provider.check()
+        if not checked.already_open:
+            text = tr(f"Original NBT confirmed ({checked.btld}, {checked.host}). Open SSH once on this vehicle? The provider changes diagnostic SSH access until the NBT restarts. Confirm you own or are authorized to service this vehicle, it is safely parked, and other diagnostic tools are closed.",
+                      f"Подтверждена оригинальная NBT ({checked.btld}, {checked.host}). Открыть SSH один раз? Провайдер изменит диагностический SSH-доступ до перезапуска NBT. Подтвердите, что автомобиль ваш или разрешён к обслуживанию, он стоит на месте, другие диагностические программы закрыты.")
+            if not ask("ssh-enable", text):
+                events.put(("ssh-access-result", False, tr("SSH opening cancelled.", "Открытие SSH отменено.")))
+                return
+            provider.open(checked, True)
+        events.put(("ssh-access-result", True, tr("SSH banner verified. Root login still needs authentication.", "SSH отвечает. Необходимо войти с паролем root.")))
+    except ssh_access.AccessError as error:
+        events.put(("ssh-access-result", False, "SSH: " + ssh_access.display_error(error)))
+    except Exception:
+        events.put(("ssh-access-result", False, tr("Access provider failed. Do not retry opening automatically.", "Ошибка провайдера доступа. Не повторяйте открытие автоматически.")))
+
+
+def start_ssh_access():
+    global busy, provider_path
+    if busy or session.connected_port():
+        return
+    try:
+        hu = ssh_access.link_local(host.get().strip())
+        local = ssh_access.default_local_ip(hu)
+    except ssh_access.AccessError as error:
+        messagebox.showerror(tr("SSH access", "Доступ SSH"), ssh_access.display_error(error), parent=window)
+        return
+    if not provider_path:
+        text = tr("SSH opening uses a separately supplied NBT Tool GPL-3.0 provider. Select its reviewed nbt_ssh_open.py alongside vpn_link.py (commit " + ssh_access.PROVIDER_REV[:8] + "). This installer checks both SHA-256 values, does not download or bundle the provider, and uses an existing Python installation. Open the official source page first?",
+                  "Открытие SSH выполняет отдельно предоставленный GPL-3.0 провайдер NBT Tool. Выберите проверенный файл nbt_ssh_open.py рядом с vpn_link.py (коммит " + ssh_access.PROVIDER_REV[:8] + "). Установщик сверит обе SHA-256, не скачивает и не включает провайдер, использует уже установленный Python. Открыть официальный источник?")
+        if messagebox.askyesno(tr("SSH access provider", "Провайдер SSH"), text, parent=window):
+            webbrowser.open_new_tab(ssh_access.PROVIDER_URL)
+        path = filedialog.askopenfilename(parent=window, title=tr("Select NBT Tool provider", "Выберите провайдер NBT Tool"),
+                                         filetypes=[("NBT Tool CLI", "nbt_ssh_open.py")])
+        if not path:
+            return
+        provider_path = path
+    try:
+        ssh_access.provider_sources(provider_path)
+        provider = ssh_access.Provider(provider_path, hu, local)
+    except ssh_access.AccessError as error:
+        provider_path = None
+        messagebox.showerror(tr("SSH access", "Доступ SSH"), ssh_access.display_error(error), parent=window)
+        return
+    if not messagebox.askyesno(tr("ENET read-only check", "Проверка ENET"),
+        tr(f"Check original NBT at {hu} via local ENET {local}? No SSH opening is requested in this check.",
+           f"Проверить оригинальную NBT {hu} через локальный ENET {local}? На этом этапе открытие SSH не выполняется."),
+        default="no", parent=window):
+        return
+    busy = True
+    for widget in (host, password, ssh_port):
+        widget.configure(state="disabled")
+    phase.set(tr("Checking SSH access…", "Проверка SSH…"))
+    refresh_controls()
+    threading.Thread(target=access_work, args=(provider,), daemon=True).start()
+
+
+def finish_ssh_access(success, message):
+    global busy
+    busy = False
+    for widget in (host, password, ssh_port):
+        widget.configure(state="normal")
+    phase.set("")
+    log(message)
+    if success:
+        ssh_unlock_button.grid_remove()
+        port_var.set(tr("Auto", "Авто"))
+        # Only the normal pinned-host SSH authentication establishes a session.
+        if password.get():
+            start("connect")
+        else:
+            password.focus_set()
+    refresh_controls()
+
+
 def controls_state(connected, working, has_history, has_report):
     """UI state is independent of the remote safety checks."""
     return {
         "connect": not working,
+        "ssh-access": not connected and not working,
         "install": connected and not working,
         "uninstall": connected and not working,
         "reboot": connected and not working,
@@ -707,6 +794,9 @@ def refresh_controls():
     connection.configure(text=tr("Disconnect", "Отключиться") if port else tr("Connect", "Подключиться"))
     update_button.configure(state="normal" if not busy and not checking_update else "disabled")
     release_button.configure(state="normal" if not busy and update_candidate is not None else "disabled")
+    ssh_unlock_button.configure(state="normal" if states["ssh-access"] else "disabled")
+    if port:
+        ssh_unlock_button.grid_remove()
 
 
 def refresh_link():
@@ -790,6 +880,8 @@ def start(action):
         ssh_port.focus_set()
         return
     if not password.get():
+        if action in ("connect", "connection"):
+            ssh_unlock_button.grid()
         messagebox.showerror(tr("Root password", "Пароль root"),
                              tr("Enter the NBT root password.", "Введите пароль root от NBT."), parent=window)
         password.focus_set()
@@ -852,6 +944,10 @@ def poll():
             elif kind == "update-ready":
                 if finish_installer_update(*args):
                     return
+            elif kind == "ssh-assist":
+                ssh_unlock_button.grid()
+            elif kind == "ssh-access-result":
+                finish_ssh_access(*args)
             elif kind == "installed":
                 installed.set(args[0])
                 compare_plugin()
@@ -863,9 +959,11 @@ def poll():
                         log(tr("Saved: ", "Сохранено: ") + path)
                     except OSError as error:
                         log(tr("Cannot save log: ", "Ошибка сохранения: ") + str(error))
-            elif kind in ("confirm", "replace", "restart"):
+            elif kind in ("confirm", "replace", "restart", "ssh-enable"):
                 text, event, answer = args
-                if kind == "restart":
+                if kind == "ssh-enable":
+                    answer.append(messagebox.askyesno(tr("Open authorized SSH", "Открыть разрешённый SSH"), text, default="no", parent=window))
+                elif kind == "restart":
                     answer.append(bool(RestartDialog(window, text).result))
                 elif kind == "replace":
                     answer.append(messagebox.askyesno(tr("Update or repair", "Обновление или восстановление"), text, default="no", parent=window))
@@ -924,6 +1022,7 @@ if __name__ == "__main__":
     busy = False
     checking_update = False
     update_candidate = None
+    provider_path = None
     previously_connected = False
     style = ttk.Style(window)
     style.theme_use("clam")
@@ -981,6 +1080,9 @@ if __name__ == "__main__":
     ssh_port.grid(row=3, column=1, sticky="w", padx=(12, 10))
     connection = ttk.Button(fields, style="Primary.TButton", text=tr("Connect", "Подключиться"), command=toggle_connection)
     connection.grid(row=1, column=2, rowspan=3, sticky="nsew")
+    ssh_unlock_button = ttk.Button(fields, text=tr("Open SSH…", "Открыть SSH…"), command=start_ssh_access)
+    ssh_unlock_button.grid(row=4, column=1, columnspan=2, sticky="e", pady=(8, 0))
+    ssh_unlock_button.grid_remove()
 
     results = ttk.Frame(frame, style="Card.TFrame", padding=14)
     results.pack(fill="x", pady=(12, 0))
@@ -1011,8 +1113,10 @@ if __name__ == "__main__":
     for action, label in (("check", tr("Check compatibility again", "Повторная проверка совместимости")),
                           ("verify", tr("Verify files", "Проверить файлы")),
                           ("installer-log", tr("Save installer log", "Сохранить журнал установщика")),
+                          ("ssh-access", tr("SSH access…", "Доступ SSH…")),
                           ("report", tr("Request compatibility", "Запрос совместимости"))):
-        advanced_menu.add_command(label=label, command=request_compatibility if action == "report" else lambda action=action: start(action))
+        advanced_menu.add_command(label=label, command=request_compatibility if action == "report" else
+                                  start_ssh_access if action == "ssh-access" else lambda action=action: start(action))
         advanced_indices[action] = advanced_menu.index("end")
     advanced.configure(menu=advanced_menu)
     advanced.pack(side="right")
@@ -1046,6 +1150,13 @@ if __name__ == "__main__":
     refresh_link()
     window.after(60, poll)
     window.after(250, check_update)
+    def close_window():
+        if busy:
+            messagebox.showinfo(tr("Operation in progress", "Операция выполняется"),
+                                tr("Wait for the current operation to finish.", "Дождитесь завершения текущей операции."), parent=window)
+        else:
+            window.destroy()
+    window.protocol("WM_DELETE_WINDOW", close_window)
     try:
         window.mainloop()
     finally:

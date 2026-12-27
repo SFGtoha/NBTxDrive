@@ -171,5 +171,6 @@ class ConnectFlow(unittest.TestCase):
         self.assertTrue(offline["logs"] and offline["installer-log"])
         self.assertFalse(offline["report"])
         active = gui.controls_state(True, False, True, True)
-        self.assertTrue(all(active.values()))
+        self.assertTrue(all(v for k, v in active.items() if k != "ssh-access"))
+        self.assertFalse(active["ssh-access"])
         self.assertFalse(any(gui.controls_state(True, True, True, True).values()))
