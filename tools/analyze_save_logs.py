@@ -24,7 +24,7 @@ SSH_RESULTS = {
     "BadHostKeyException", "AuthenticationException", "BadAuthenticationType", "EOFError",
     "SSHException", "OSError", "gaierror",
 }
-SESSION_OPS = {"connection", "install", "update", "install-confirmed", "update-confirmed",
+SESSION_OPS = {"connection", "connect", "install", "update", "install-confirmed", "update-confirmed",
                "uninstall", "check", "verify", "reboot", "logs", "version"}
 REBOOT_RESULTS = {"requested", "failed", "unknown_reply", "accepted", "unconfirmed",
                   "no_disconnect", "waiting", "connected", "timeout"}
@@ -410,6 +410,12 @@ def installer_events(rows):
                          port=number(f.get("port"), 1, 65535),
                          elapsed_ms=number(f.get("ms") or f.get("elapsed_ms")),
                          result=result if result in SSH_RESULTS else ("unknown_error" if result else None))
+        elif (item:=re.fullmatch(r"XDRIVE ECU_CHECK (DSC|LMV|EGS|EME|DDE) (ok|invalid_response|timeout|link_lost|send_failed|wait_error|ecu_negative|tunnel_negative|unknown) nrc=([0-9A-Fa-f]{2})",line)):
+            event.update(kind="diagnostic",ecu=item[1],result=item[2],nrc=item[3].upper())
+        elif (item:=re.fullmatch(r"XDRIVE MOST (ready|no_attach|link_invalid|no_tunnel|open_failed) attached=([01]) tunnel=([0-9A-Fa-f]{4})",line)):
+            event.update(kind="diagnostic",stage="MOST",result=item[1],attached=int(item[2]),tunnel=item[3].upper())
+        elif (item:=re.fullmatch(r"XDRIVE MOST_REQUESTED (4[.][34])",line)):
+            event.update(kind="diagnostic",stage="MOST",requested=item[1])
         elif f.get("reboot") in REBOOT_RESULTS:
             event.update(kind="reboot", result=f["reboot"])
         elif (action := f.get("action") or f.get("end")) in SESSION_OPS:

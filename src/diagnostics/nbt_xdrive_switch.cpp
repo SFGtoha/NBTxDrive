@@ -92,7 +92,7 @@ int changeMode(bool enable) {
     nbt::most::Client most;
     if (!most.setInfoTap(&registry, NULL) || !most.addLinkListener(&linkState, NULL) ||
         !most.addDevCtrl(0x06F0) || !most.addRoute(0x06, 0xF0, 0x050, nbt::most::kAny, &response, NULL) ||
-        !most.start("NBTPROJ_XDTEST")) { puts("TRACE MOST start failed"); finish(1); }
+        !most.start("NBTPROJ_XDTEST")) { puts("TRACE MOST start failed"); puts("XDRIVE MOST open_failed attached=0 tunnel=0000"); finish(1); }
     const unsigned target = waitTunnel();
     if (!target) { puts("XDRIVE no MOST diagnostic tunnel"); fflush(stdout); finish(discoveryNoAttach?10:2); }
 

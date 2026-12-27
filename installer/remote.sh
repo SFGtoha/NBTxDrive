@@ -269,7 +269,11 @@ install*|update*)
 esac
 result=0
 ./nbt_xdrive_check > "$tmp/check.txt" 2>&1 || result=$?
-grep -E '^XDRIVE (DSC|LMV|EGS|EME) [[:xdigit:]]{6}$' "$tmp/check.txt" || true
+grep -E '^XDRIVE (DSC|LMV|EGS|EME|DDE) [[:xdigit:]]{6}$' "$tmp/check.txt" || true
+grep -E '^XDRIVE MOST (ready|no_attach|link_invalid|no_tunnel|open_failed) attached=[01] tunnel=[[:xdigit:]]{4}$' "$tmp/check.txt" || true
+grep -E '^XDRIVE MOST_REQUESTED 4\.[34]$' "$tmp/check.txt" || true
+grep -E '^XDRIVE ECU_CHECK (DSC|LMV|EGS|EME|DDE) (ok|invalid_response|timeout|link_lost|send_failed|wait_error|ecu_negative|tunnel_negative|unknown) nrc=[[:xdigit:]]{2}$' "$tmp/check.txt" || true
+grep -E '^TRACE transport (attempt=4\.[34]|requested=4\.[34] rc=[0-9]+|fallback=4\.3 reason=no_attach|result=(watchdog_timeout|interrupted|invalid_override)( outcome_unknown=1)?)$' "$tmp/check.txt" || true
 grep -E '^XDRIVE GEARBOX (Automatic|Manual|Manual candidate|Unknown)$' "$tmp/check.txt" || true
 if test "$result" = 0 && grep -qx 'XDRIVE STATUS Verified' "$tmp/check.txt"; then
     echo 'XDRIVE STATUS Verified'

@@ -52,12 +52,18 @@ void printDtc(const char* label, const std::vector<uint8_t>& reply) {
     fflush(stdout);
 }
 
+void printIdentityResult(const char* name,unsigned id) {
+    const char* state=id?"ok":!strcmp(lastResultCode,"reply")?"invalid_response":lastResultCode;
+    printf("XDRIVE ECU_CHECK %s %s nrc=%02X\n",name,state,lastNrc&0xff);
+}
+
 unsigned readHybrid(nbt::most::Client& most, unsigned target, bool snapshot) {
     const unsigned address = 0x3A;
     const std::vector<uint8_t> identity = readValue(most, target, address, 0x22, 0xF150);
     if (snapshot) printRaw("EME 3A F150", identity);
     const unsigned id = identity.size() >= 6 && identity[0] == 0x62 &&
         identity[1] == 0xF1 && identity[2] == 0x50 ? softwareId(identity, 3) : 0;
+    printIdentityResult("EME",id);
     const char* profile = emeProfile(id);
     if (id) printf("XDRIVE EME %06X\n", id);
     else puts("XDRIVE EME unavailable");
@@ -81,7 +87,7 @@ int check(bool snapshot) {
     nbt::most::Client most;
     if (!most.setInfoTap(&registry, NULL) || !most.addLinkListener(&linkState, NULL) ||
         !most.addDevCtrl(0x06F0) || !most.addRoute(0x06, 0xF0, 0x050, nbt::most::kAny, &response, NULL) ||
-        !most.start("NBTPROJ_XDRIVE")) { puts("TRACE MOST start failed"); finish(1); }
+        !most.start("NBTPROJ_XDRIVE")) { puts("TRACE MOST start failed"); puts("XDRIVE MOST open_failed attached=0 tunnel=0000"); finish(1); }
     const unsigned target = waitTunnel();
     if (!target) { puts("XDRIVE no MOST diagnostic tunnel"); fflush(stdout); finish(discoveryNoAttach?10:2); }
     const unsigned addresses[] = {0x29, 0x19, 0x18};
@@ -91,6 +97,7 @@ int check(bool snapshot) {
     for (unsigned i = 0; i < 3; ++i) {
         ids[i] = softwareId(readDid(most, target, addresses[i], 0xF150));
         if(i==2) egsSilent=lastSilent;
+        printIdentityResult(names[i],ids[i]);
         if (ids[i]) printf("XDRIVE %s %06X\n", names[i], ids[i]);
         else printf("XDRIVE %s unavailable\n", names[i]);
     }
@@ -104,6 +111,7 @@ int check(bool snapshot) {
         if (snapshot) printRaw("DDE F150",identity);
         if (identity.size()>=6 && identity[0]==0x62 && identity[1]==0xF1 && identity[2]==0x50)
             ddeId=softwareId(identity,3);
+        printIdentityResult("DDE",ddeId);
         if(ddeId) printf("XDRIVE DDE %06X\n",ddeId);
         neutral=readValue(most,target,0x12,0x22,0x402E);
         neutralAt=millis();

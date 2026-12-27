@@ -279,6 +279,14 @@ class UpdateGUI(unittest.TestCase):
                 if len(expected) == 2:
                     self.assertEqual(remote.call_args.args[2], version)
 
+    def test_connection_detail_distinguishes_ssh_from_most(self):
+        text="XDRIVE MOST no_attach attached=0 tunnel=0000\nXDRIVE STATUS Identification failed"
+        detail=gui.connection_detail(text)
+        self.assertIn("SSH",detail);self.assertIn("MOST",detail)
+        text+="\nXDRIVE MOST ready attached=1 tunnel=1234\nXDRIVE MOST_REQUESTED 4.3\nXDRIVE ECU_CHECK DSC timeout nrc=00"
+        detail=gui.connection_detail(text)
+        self.assertIn("4.3",detail);self.assertIn("DSC",detail)
+
     def test_gearbox_label_never_marks_candidate_verified(self):
         self.assertIn(gui.tr("candidate", "предположительно"), gui.gearbox_label("XDRIVE GEARBOX Manual candidate"))
         self.assertEqual(gui.gearbox_label("XDRIVE GEARBOX Automatic"), gui.tr("Automatic gearbox", "АКПП"))

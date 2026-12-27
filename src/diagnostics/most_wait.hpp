@@ -18,6 +18,8 @@ static bool everAttached, registrySeen, linkInvalid, discoveryNoAttach, supervis
 static unsigned selectedTunnel;
 static pid_t supervisingParent;
 static long long supervisingDeadline;
+static const char* lastResultCode="unknown";
+static unsigned lastNrc;
 static bool lastSilent; // an unanswered request while transport stayed up, not a send/link/ECU error
 static std::vector<uint8_t> expected, result;
 static long long startedMs;
@@ -174,6 +176,8 @@ static std::vector<uint8_t> transact(nbt::most::Client& most, nbt::most::Msg& m,
     const bool negative = copy.size() >= 3 && copy[0] == 0x7F;
     const char* outcome = !canSend ? "link_lost" : !sent ? "send_failed" : rc == ETIMEDOUT ? "timeout" :
         rc == ENOTCONN ? "link_lost" : rc ? "wait_error" : outer ? "tunnel_negative" : negative ? "ecu_negative" : "reply";
+    lastResultCode=outcome;
+    lastNrc=outer?outer:negative?(unsigned)copy[2]:0;
     printf("TRACE ecu=%02X service=%02X id=%04X elapsed_ms=%lld result=%s pending=%u wait_rc=%d",
            address, service, identifier, millis()-start, outcome, busy, rc);
     if (outer || negative) printf(" nrc=%02X", outer ? outer : (unsigned)copy[2]);

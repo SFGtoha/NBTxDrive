@@ -281,6 +281,44 @@ def display_reply(text):
         text = text.replace(prefix + ": ", label + ": ")
     return "\n".join(translations.get(line, line) for line in text.splitlines())
 
+def connection_detail(text):
+    """Explain only bounded, structured information from the diagnostic worker."""
+    lines=text.replace("\r", "").splitlines()
+    most=[m.groups() for row in lines if (m:=re.fullmatch(r"XDRIVE MOST (ready|no_attach|link_invalid|no_tunnel|open_failed) attached=([01]) tunnel=[0-9A-Fa-f]{4}",row))]
+    minors=[m[1] for row in lines if (m:=re.fullmatch(r"XDRIVE MOST_REQUESTED (4[.][34])",row))]
+    status=[m[1] for row in lines if (m:=re.fullmatch(r"XDRIVE STATUS (Verified|Manual|Manual candidate|Diagnostic only|Identification failed)",row))]
+    results={name:(kind,nrc) for row in lines if (m:=re.fullmatch(r"XDRIVE ECU_CHECK (DSC|LMV|EGS|EME|DDE) (ok|invalid_response|timeout|link_lost|send_failed|wait_error|ecu_negative|tunnel_negative|unknown) nrc=([0-9A-Fa-f]{2})",row)) for name,kind,nrc in [m.groups()]}
+    ssh=tr("SSH connected", "SSH подключён")
+    if any(row.startswith("TRACE transport result=watchdog_timeout") for row in lines):
+        return ssh+" · "+tr("Diagnostic time limit exceeded. Wait for iDrive; recheck and save logs.","Время диагностики истекло. Дождитесь загрузки iDrive, повторите проверку и сохраните логи.")
+    if most and most[-1][0]!="ready":
+        reason={"no_attach":tr("MOST service did not attach. Check original NBT and firmware.","Служба MOST не подключилась. Проверьте тип NBT и прошивку."),
+                "link_invalid":tr("MOST link or registry changed. Wait; do not retry an uncertain operation.","Связь или реестр MOST изменились. Дождитесь загрузки, не повторяйте неясную операцию."),
+                "no_tunnel":tr("MOST diagnostic tunnel not found. Wait for iDrive and ignition.","Диагностический туннель MOST не найден. Проверьте зажигание и загрузку iDrive."),
+                "open_failed":tr("MOST service could not open. Check NBT compatibility and firmware.","Не удалось открыть службу MOST. Проверьте совместимость NBT и прошивку.")}[most[-1][0]]
+        return ssh+" · "+reason
+    route=("MOST "+minors[-1]+tr(" (requested)"," (запрошен)")) if minors else ("MOST" if most else tr("Diagnostic check", "Диагностика"))
+    if status and status[-1]=="Verified":
+        return ssh+" · "+route+" · "+tr("ECU profile matched", "Профиль ECU совпал")
+    if status and status[-1] in ("Manual","Manual candidate"):
+        return ssh+" · "+route+" · "+tr("Manual gearbox: CDS and neutral required in iDrive", "МКПП: подтверждение CDS и нейтрали в iDrive")
+    if status and status[-1]=="Diagnostic only":
+        return ssh+" · "+route+" · "+tr("Unknown ECU combination; diagnostics only. Save logs.", "Комбинация ECU не подтверждена; только диагностика. Сохраните логи.")
+    labels={"timeout":tr("no reply","нет ответа"),"invalid_response":tr("invalid ID","некорректный ID"),
+            "link_lost":tr("link lost","связь потеряна"),"send_failed":tr("request failed","запрос не отправлен"),
+            "wait_error":tr("wait error","ошибка ожидания"),"ecu_negative":tr("ECU refusal","отказ блока"),
+            "tunnel_negative":tr("tunnel refusal","отказ туннеля"),"unknown":tr("unknown","неизвестно")}
+    problems=[]
+    for name in ("DSC","LMV","EGS","EME","DDE"):
+        if name in results and results[name][0]!="ok":
+            kind,nrc=results[name]
+            detail=labels[kind]+(f" ({nrc.upper()})" if kind in ("ecu_negative","tunnel_negative") else "")
+            problems.append(f"{name}: {detail}")
+    if problems:
+        return ssh+" · "+route+" · "+"; ".join(problems)+". "+tr("Check ignition; save logs.","Проверьте зажигание; сохраните логи.")
+    return ssh+" · "+route+" · "+tr("Identification incomplete. Save logs.","Идентификация не завершена. Сохраните логи.")
+
+
 def gearbox_label(text):
     values=re.findall(r"^XDRIVE GEARBOX (Automatic|Manual|Manual candidate|Unknown)$", text.replace("\r", ""), re.MULTILINE)
     if len(values)!=1 or values[0]=="Unknown":

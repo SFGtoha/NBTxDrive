@@ -5,7 +5,7 @@ from collections import deque
 import time
 import socket
 from datetime import datetime, timezone
-from support import app_data, drive_state, gearbox_label
+from support import app_data, drive_state, gearbox_label, connection_detail
 import io
 import queue
 import re
@@ -334,6 +334,10 @@ class SSHSession:
                     r"|XDRIVE STATUS (?:Verified|Manual|Manual candidate|Diagnostic only|Identification failed)"
                     r"|ETCH_(?:CLEAR 214|SELECTED (?:214|6[0-9]{2})|UNKNOWN|CONFLICT (?:214|6[0-9]{2}) [A-Za-z0-9._-]{1,80})"
                     r"|XDRIVE GEARBOX (?:Automatic|Manual|Manual candidate|Unknown)"
+                    r"|XDRIVE MOST (?:ready|no_attach|link_invalid|no_tunnel|open_failed) attached=[01] tunnel=[0-9A-F]{4}"
+                    r"|XDRIVE MOST_REQUESTED 4[.][34]"
+                    r"|XDRIVE ECU_CHECK (?:DSC|LMV|EGS|EME|DDE) (?:ok|invalid_response|timeout|link_lost|send_failed|wait_error|ecu_negative|tunnel_negative|unknown) nrc=[0-9A-F]{2}"
+                    r"|TRACE transport (?:attempt=4[.][34]|requested=4[.][34] rc=[0-9]{1,3}|fallback=4[.]3 reason=no_attach|result=(?:watchdog_timeout|interrupted|invalid_override)(?: outcome_unknown=1)?)"
                     r"|(?:->|<-) \(\d+\):(?: [0-9A-F]{2}){1,16}|reset accepted \(51 01\), rebooting"
                     r"|reset refused: 7F 11 [0-9A-F]{2}|no reset sent \(-n\)|unexpected answer, \d+ bytes)", line):
                     self.record(line)
@@ -614,7 +618,10 @@ def work(action, host, password, port=DEFAULT_SSH_PORT, session=None):
         pool.record(f"stage={stage} error={type(error).__name__} errno={getattr(error, 'errno', None)}")
         if stage == "reconnect":
             events.put(("phase", tr("SSH recovery failed.", "Связь не восстановлена.")))
-        events.put(("log", diagnosis(error, stage, port or "22/31")))
+        explanation=diagnosis(error,stage,port or "22/31")
+        events.put(("log",explanation))
+        if action in ("connect","check","install"):
+            events.put(("connection-detail",explanation))
         if action == "connect" and stage == "connect" and ssh_port_not_found(error):
             events.put(("ssh-assist",))
         if action == "logs":
@@ -807,6 +814,7 @@ def set_stage(key):
 def clear_result(*_):
     snapshot.set("xDrive · —")
     etch.set(tr("Plugin ID · not checked", "ID плагина · не проверен"))
+    diagnostic_detail.set("")
     report_link.set("")
     installed.set("—")
     status.set(tr("Connect to check compatibility automatically.", "Подключитесь для автоматической проверки совместимости."))
@@ -956,8 +964,11 @@ def poll():
                 else:
                     answer.append(simpledialog.askstring(tr("Untested configuration", "Непроверенная конфигурация"), text, parent=window) == "I CONFIRM")
                 event.set()
+            elif kind == "connection-detail":
+                diagnostic_detail.set(args[0])
             elif kind == "identification":
                 text = args[0]
+                diagnostic_detail.set(connection_detail(text))
                 chosen = re.findall(r"^ETCH_SELECTED (214|6[0-9]{2})$", text, re.MULTILINE)
                 conflicts = re.findall(r"^ETCH_CONFLICT (?:214|6[0-9]{2}) ([A-Za-z0-9._-]{1,80})$", text, re.MULTILINE)
                 if "ETCH_UNKNOWN" in text.splitlines():
@@ -1086,8 +1097,10 @@ if __name__ == "__main__":
     results.pack(fill="x", pady=(12, 0))
     ttk.Label(results, text=tr("2. Plugin", "2. Плагин"), style="Card.TLabel", font=("TkDefaultFont", 12, "bold")).pack(anchor="w")
     status = tk.StringVar()
+    diagnostic_detail=tk.StringVar()
     report_link = tk.StringVar()
     ttk.Label(results, textvariable=status, style="Card.TLabel", font=("TkDefaultFont", 11, "bold"), wraplength=620).pack(anchor="w", pady=(8, 1))
+    ttk.Label(results,textvariable=diagnostic_detail,style="Muted.TLabel",wraplength=620).pack(anchor="w",pady=(0,4))
     info = ttk.Frame(results, style="Card.TFrame", relief="flat", borderwidth=0)
     info.pack(fill="x", pady=(0, 10))
     ttk.Label(info, text=tr("Installed: ", "Установлено: "), style="Muted.TLabel").pack(side="left")
