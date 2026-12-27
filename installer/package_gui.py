@@ -43,6 +43,7 @@ provider_binary = provider / ("nbt-ssh-access" if mac else "nbt-ssh-access.exe")
 from ssh_access import companion_bytes
 companion_bytes(provider_binary, provider / "ssh-provider.sha256")
 files["Docs/SSH/" + provider_binary.name] = provider_binary
+files["Docs/SSH/Source/BUILD.txt"] = installer / "ssh-companion-build.txt"
 for name in ("nbt_ssh_open.py", "vpn_link.py", "LICENSE"):
     files["Docs/SSH/Source/" + name] = provider / "Source" / name
 third = "Docs/Licenses/third-party/"

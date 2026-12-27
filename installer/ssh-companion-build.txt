@@ -1,0 +1,4 @@
+The independent companion is distributed with its unmodified corresponding source and license in this directory.
+Build with Python 3.12 and PyInstaller 6.x: python -m PyInstaller --onefile --name nbt-ssh-access nbt_ssh_open.py
+The other source file vpn_link.py must be adjacent. The build is a separate CLI executable, not linked to NBTxDrive.
+Run nbt-ssh-access --help for an offline CLI smoke check only. Do not execute diagnostic operations without authorized vehicle access.
