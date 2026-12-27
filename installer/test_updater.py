@@ -107,9 +107,16 @@ class UpdaterTests(unittest.TestCase):
             self.assertEqual((dest/"Docs/README.md").read_bytes(),b"doc")
 
     def test_reject_zip_traversal_and_extra_root(self):
-        for name in ("../escape", "/abs", "C:/bad", "Docs/../escape", "Docs\\bad",
+        for name in ("../escape", "/abs", "C:/bad", "Docs/../escape",
                      "Docs/CON.txt", "unexpected/file"):
             with self.subTest(name=name),ZipFile(io.BytesIO(zip_bytes([(u.EXE,b"x"),(name,b"x")]))) as z:
+                with self.assertRaises(u.UpdateError):u.archive_entries(z,"windows")
+        # Write the malformed name at the ZIP byte level: ZipInfo normalizes
+        # backslashes on Windows and truncates NULs before writing a fixture.
+        fixture = zip_bytes([(u.EXE,b"x"),("Docs/bad",b"x")])
+        for raw in (b"Docs\\bad", b"Docs/\x00ad"):
+            altered = fixture.replace(b"Docs/bad", raw)
+            with self.subTest(raw=raw),ZipFile(io.BytesIO(altered)) as z:
                 with self.assertRaises(u.UpdateError):u.archive_entries(z,"windows")
 
     def test_reject_case_collision_and_link(self):

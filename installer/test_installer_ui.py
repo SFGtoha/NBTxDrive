@@ -61,6 +61,10 @@ class InstallerLayout(unittest.TestCase):
                 runpy.run_path(str(Path(__file__).with_name("gui.py")), run_name="__main__")
             self.assertTrue(seen)
         finally:
+            # The mocked mainloop never ran scheduled update/poll callbacks.
+            # Cancel them before destroying this Tcl/Tk interpreter.
+            for token in root.tk.splitlist(root.tk.call("after", "info")):
+                root.after_cancel(token)
             root.destroy()
 
 

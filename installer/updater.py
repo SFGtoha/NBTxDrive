@@ -192,7 +192,11 @@ def archive_entries(archive, target):
     app = EXE if target == "windows" else APP
     paths, symlinks = {}, {}
     for entry in entries:
-        parts = safe_parts(entry.filename)
+        # ZipInfo normalizes backslashes on Windows and truncates NULs.
+        # Validate the original filename before trusting its normalized form.
+        parts = safe_parts(entry.orig_filename)
+        if entry.filename != entry.orig_filename:
+            raise UpdateError("archive filename normalized unexpectedly")
         key = tuple(p.casefold() for p in parts)
         if key in paths or parts[0] not in ("Docs", app):
             raise UpdateError("unexpected or duplicate archive path")
