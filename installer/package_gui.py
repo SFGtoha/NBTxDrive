@@ -29,6 +29,8 @@ app = "NBTxDrive.app" if mac else "NBTxDrive-Installer-GUI.exe"
 files = {"Docs/" + name: repo / name for name in (
     "README.md", "README.ru.md", "COMPATIBILITY.md", "VEHICLES.csv",
 )}
+# Preserve the relative links in both guides when the next release is packaged.
+files["Docs/docs/INSTALLER-UX.md"] = repo / "docs/INSTALLER-UX.md"
 for name in ("NOTICE.md", "LICENSE", "LICENSE.NBT-AAD.md", "LICENSE.iDriveDeck"):
     files["Docs/Licenses/" + name] = repo / name
 for name in ("nbt_reset.c", "hsfz.h", "LICENSE-GPL-3.0.txt"):

@@ -25,7 +25,7 @@ import updater
 import ssh_access
 
 from support import (DEFAULT_SSH_PORT, HostChanged, HostStoreError, auth_timed_out, banner_failed, diagnosis, display_reply,
-                     installed_version, latest_release, tr, update_error, version_key)
+                     installed_version, tr, update_error, version_key)
 
 ROOT = Path(__file__).resolve().parent
 
