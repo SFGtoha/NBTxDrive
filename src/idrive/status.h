@@ -13,9 +13,10 @@ struct PollDiagnostic {
             error=29;
             return;
         }
+        if ((!strncmp(line,"XDRIVE GEARBOX Manual",21)) && error==32) error=0;
         unsigned code;
         if (sscanf(line,"XDRIVE BLOCK_REASON %u",&code)==1 &&
-            (code==23 || code==24 || code==26 || code==34 || code==35 || (code>=41 && code<=47)))
+            (code==23 || code==24 || code==26 || code==34 || code==35 || (code>=41 && code<=50)))
             reason=code;
         unsigned ecu,service,id;
         if (sscanf(line,"TRACE ecu=%x service=%x id=%x",&ecu,&service,&id)!=3) return;

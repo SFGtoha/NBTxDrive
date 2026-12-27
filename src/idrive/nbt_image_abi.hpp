@@ -9,6 +9,7 @@ public:
     BasicString(const T*);
     BasicString(const BasicString&);
     ~BasicString();
+    const T* data() const { return data_; }
 private:
     T* data_;
 };

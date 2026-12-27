@@ -45,6 +45,8 @@ Match all IDs in one row. The 40e requires EME. A dash denotes a conventional dr
 
 <!-- vehicles:end -->
 
+**Manual candidate / Manual** · Documented manual gearbox path, distinct from Verified. The candidate requires known conventional DSC/LMV and documented DDE neutral data; in-car CDS and fresh neutral conditions are mandatory before switching. No confirmed manual-car hardware result yet. / Реализация МКПП по документации, не аппаратно подтверждённый профиль.
+
 **Diagnostic only** · ID прочитаны, но комбинации нет в списке. Доступна только диагностика. / The IDs were read but the combination is unlisted. Only diagnostics are available.
 
 **Identification failed** · Не удалось прочитать обязательный ID. Установка и переключение заблокированы. / A required ID is missing. Installation and switching are blocked.

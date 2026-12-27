@@ -331,9 +331,9 @@ class SSHSession:
                     r"(?:Installation verified\. Restart iDrive\.|Plugin removed\. Restart iDrive\."
                     r"|Already installed\. All seven files match\.|All seven files match this installer\."
                     r"|(?:MISSING|DIFF|PERMISSIONS): [\w.-]{1,80}|PLUGINS_[A-Z_]+|ABSENT|UNKNOWN"
-                    r"|XDRIVE STATUS (?:Verified|Diagnostic only|Identification failed)"
+                    r"|XDRIVE STATUS (?:Verified|Manual|Manual candidate|Diagnostic only|Identification failed)"
                     r"|ETCH_(?:CLEAR 214|SELECTED (?:214|6[0-9]{2})|UNKNOWN|CONFLICT (?:214|6[0-9]{2}) [A-Za-z0-9._-]{1,80})"
-                    r"|XDRIVE GEARBOX (?:Automatic|Manual candidate|Unknown)"
+                    r"|XDRIVE GEARBOX (?:Automatic|Manual|Manual candidate|Unknown)"
                     r"|(?:->|<-) \(\d+\):(?: [0-9A-F]{2}){1,16}|reset accepted \(51 01\), rebooting"
                     r"|reset refused: 7F 11 [0-9A-F]{2}|no reset sent \(-n\)|unexpected answer, \d+ bytes)", line):
                     self.record(line)
@@ -969,10 +969,12 @@ def poll():
                     etch.set(tr("Plugin ID occupied: ", "ID плагина занят: ") + ", ".join(dict.fromkeys(conflicts)))
                 elif "ETCH_CLEAR 214" in text.splitlines():
                     etch.set(tr("Plugin ID 214 · no conflict found", "ID плагина 214 · конфликтов не найдено"))
-                match = re.search(r"^XDRIVE STATUS (Verified|Diagnostic only|Identification failed)$",
+                match = re.search(r"^XDRIVE STATUS (Verified|Manual|Manual candidate|Diagnostic only|Identification failed)$",
                                   text, re.MULTILINE)
                 if match:
                     status.set(tr(match[1], {"Verified": "Совместимость подтверждена",
+                                             "Manual": "МКПП (по документации)",
+                                             "Manual candidate": "МКПП: требуется подтверждение CDS",
                                              "Diagnostic only": "Только диагностика",
                                              "Identification failed": "Блоки не определены"}[match[1]]) + " · " + gearbox_label(text))
                     snapshot.set(drive_state(text) + datetime.now().strftime(" · %H:%M:%S"))

@@ -282,11 +282,13 @@ def display_reply(text):
     return "\n".join(translations.get(line, line) for line in text.splitlines())
 
 def gearbox_label(text):
-    values=re.findall(r"^XDRIVE GEARBOX (Automatic|Manual candidate|Unknown)$", text.replace("\r", ""), re.MULTILINE)
+    values=re.findall(r"^XDRIVE GEARBOX (Automatic|Manual|Manual candidate|Unknown)$", text.replace("\r", ""), re.MULTILINE)
     if len(values)!=1 or values[0]=="Unknown":
         return tr("Gearbox unknown", "КПП неизвестна")
     if values[0]=="Automatic":
         return tr("Automatic gearbox", "АКПП")
+    if values[0]=="Manual":
+        return tr("Manual gearbox (CDS)", "МКПП (CDS)")
     return tr("Manual gearbox candidate (diagnostic only)", "МКПП предположительно (только диагностика)")
 
 
@@ -299,7 +301,7 @@ def drive_state(text):
     text = text.replace("\r", "")
     function, qualifier = byte("DSC_LMV_FUNCTION"), byte("QUALIFIER")
     state = tr("Unknown", "Статус не определён")
-    if "XDRIVE STATUS Verified" in text.splitlines():
+    if "XDRIVE STATUS Verified" in text.splitlines() or "XDRIVE STATUS Manual" in text.splitlines():
         if function == "01" and qualifier == "20":
             state = "ON"
         elif function == "00" and qualifier in ("28", "70", "E8"):

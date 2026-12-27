@@ -3,6 +3,7 @@
 #include "eme_snapshot.h"
 #include "switch_conditions.hpp"
 #include "park_setting.hpp"
+#include "mt_diagnostic.hpp"
 #include "most/client.hpp"
 #include <stdio.h>
 #include <string.h>
@@ -40,8 +41,10 @@ int changeMode(bool enable) {
     const std::vector<uint8_t> dsc = exchange(most, target, 0x29, read, 0xF150);
     const std::vector<uint8_t> lmv = exchange(most, target, 0x19, read, 0xF150);
     const std::vector<uint8_t> egs = exchange(most, target, 0x18, read, 0xF150);
-    const unsigned lmvId = softwareId(lmv, 3);
-    const unsigned egsId = softwareId(egs, 3);
+    const bool egsSilent=lastSilent;
+    const unsigned dscId=identitySoftwareId(dsc);
+    const unsigned lmvId=identitySoftwareId(lmv);
+    const unsigned egsId=identitySoftwareId(egs);
     const bool hybrid = hybridEgs(egsId);
     unsigned emeId = 0;
     if (hybrid) {
@@ -50,9 +53,18 @@ int changeMode(bool enable) {
             emeId = softwareId(identity, 3);
         printf("XDRIVE EME %06X\n", emeId);
     }
-    const char* resultStatus = compatibility(softwareId(dsc, 3), lmvId, egsId, emeId);
-    printf("XDRIVE STATUS %s\n", resultStatus);
-    if (strcmp(resultStatus, "Verified") != 0) {
+    unsigned ddeId=0;
+    std::vector<uint8_t> neutral;
+    if(!egsId&&egsSilent&&freshManualCds()) {
+        const std::vector<uint8_t> dde=exchange(most,target,0x12,read,0xF150);
+        if(dde.size()>=6&&dde[0]==0x62&&dde[1]==0xF1&&dde[2]==0x50) ddeId=softwareId(dde,3);
+        if(documentedDde(ddeId)) neutral=exchange(most,target,0x12,read,0x402E);
+    }
+    const bool manual=manualProfile(dscId,lmvId,egsId,ddeId,neutral,egsSilent,freshManualCds());
+    const char* resultStatus=manual?"Manual":compatibility(dscId,lmvId,egsId,emeId);
+    printf("XDRIVE GEARBOX %s\n",manual?"Manual":egsId?"Automatic":"Unknown");
+    printf("XDRIVE STATUS %s\n",resultStatus);
+    if(strcmp(resultStatus,"Verified")!=0&&!manual) {
         puts("XDRIVE ACTION unsupported"); fflush(stdout); finish(2);
     }
     struct timespec begin, now;
@@ -67,14 +79,17 @@ int changeMode(bool enable) {
         printf("XDRIVE READY %d\n", ready);
     }
     const std::vector<uint8_t> speed = exchange(most, target, 0x12, 1, 0x0D);
-    const bool checkPark = hybrid || parkCheckEnabled();
+    const bool checkPark = !manual && (hybrid || parkCheckEnabled());
     bool park = false;
     std::vector<uint8_t> display;
     if (checkPark) {
         display = exchange(most, target, 0x18, read, 0xDA27);
         park = !display.empty() && egsPark(egsId, &display[0], display.size());
     }
-    printf("XDRIVE PARK_CHECK %s\n", checkPark ? "enabled" : "disabled");
+    // For MT neutral is queried last and is mandatory; the AT Park setting
+    // never disables this guard. The selector may have moved during earlier reads.
+    if(manual) neutral=exchange(most,target,0x12,read,0x402E);
+    printf("XDRIVE PARK_CHECK %s\n",manual?"manual-neutral":checkPark?"enabled":"disabled");
     const bool fresh = started && clock_gettime(CLOCK_MONOTONIC, &now) == 0 &&
         (now.tv_sec - begin.tv_sec < 2 ||
          (now.tv_sec - begin.tv_sec == 2 && now.tv_nsec <= begin.tv_nsec));
@@ -84,10 +99,26 @@ int changeMode(bool enable) {
            rpm.size() == 4 ? ((rpm[2] << 8) | rpm[3]) / 4 : -1,
            speed.size() == 3 ? speed[2] : -1);
     printf("TRACE preconditions fresh=%d ready=%d\n", fresh, ready);
-    if (!switchAllowed(enable, hybrid, ready, checkPark, park, fresh,
-                       function, status, rpm, speed)) {
-        printf("XDRIVE BLOCK_REASON %u\n", blockedMessage(hybrid, ready, checkPark, park,
-               fresh, display, function, status, rpm, speed));
+    if(manual) {
+        const bool currentCds=freshManualCds();
+        DdeNeutral n;
+        const bool valid=neutralRecord(neutral,n);
+        printf("TRACE MT cds=%d dde=%06X valid=%d neutral=%d learned=%d clutch=%d engine=%d\n",
+            currentCds,ddeId,valid,valid?(int)n.neutral:-1,valid?(int)n.learned:-1,
+            valid?(int)n.clutch:-1,valid?(int)n.engine:-1);
+        if(!manualActionAllowed(dscId,lmvId,egsId,ddeId,neutral,rpm,speed,fresh,egsSilent,currentCds,function,status,enable)) {
+            unsigned reason=50;
+            if(!fresh) reason=44;
+            else if(speed.size()!=3||speed[0]!=0x41||speed[1]!=0x0d||speed[2]==0xff) reason=35;
+            else if(speed[2]) reason=41;
+            else if(valid&&(n.neutral!=1||n.clutch!=0)) reason=49;
+            else if(valid&&n.engine!=1) reason=26;
+            printf("XDRIVE BLOCK_REASON %u\n",reason);
+            puts("XDRIVE ACTION blocked"); fflush(stdout); finish(2);
+        }
+    } else if(!switchAllowed(enable,hybrid,ready,checkPark,park,fresh,function,status,rpm,speed)) {
+        printf("XDRIVE BLOCK_REASON %u\n",blockedMessage(hybrid,ready,checkPark,park,
+               fresh,display,function,status,rpm,speed));
         puts("XDRIVE ACTION blocked"); fflush(stdout); finish(2);
     }
 

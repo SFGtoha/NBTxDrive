@@ -2,7 +2,9 @@
 #include "status.h"
 #include "nbt_image_abi.hpp"
 #include "../diagnostics/park_setting.hpp"
+#include "../diagnostics/cds_gearbox.hpp"
 #include <fcntl.h>
+#include <dlfcn.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
@@ -96,6 +98,42 @@ const unsigned kXdriveModeModel=4;
 
 bool g_switchAllowed=false;
 bool g_hybrid=false;
+bool g_manual=false;
+static bool receiveGearbox(void* object,const bmw::BasicString<unsigned short>& value) {
+    if(object!=g_sysApp||!g_sysApp) return true;
+    xdrive::clearGearboxCds();
+    const unsigned short* data=value.data();
+    if(!g_sysApp||!data) return true;
+    char json[2048]; size_t i=0;
+    while(i+1<sizeof(json)&&data[i]) {
+        if(data[i]>127) return true;
+        json[i]=(char)data[i]; ++i;
+    }
+    if(data[i]) return true;
+    json[i]=0; unsigned gears=0;
+    xdrive::GearboxJson decoded(json);
+    if(decoded.manual(gears)) xdrive::saveManualCds(gears);
+    return true;
+}
+static void requestGearbox() {
+    xdrive::clearGearboxCds();
+    if(!g_sysApp) return;
+    bmw::BasicString<char> property("engine.info");
+    bmw::CdsDelegate handler={g_sysApp,&receiveGearbox};
+    // Resolve the original NBT ABI lazily so an older head unit without CDS
+    // async support still loads the unchanged automatic-gearbox UI.
+    typedef void (*ReadCds)(bmw::PluginApp*,bmw::BasicString<char>&,const bmw::CdsDelegate&);
+    static const char* symbol="_ZN3bmw9PluginApp19cdsGetPropertyAsyncERNS_11BasicStringIcEERKNS_8DelegateIbRKNS1_ItEEvvvEE";
+    void* handle=dlopen(NULL,RTLD_LAZY);
+    ReadCds read=handle?(ReadCds)dlsym(handle,symbol):0;
+    if(!read) {
+        if(handle) dlclose(handle);
+        handle=dlopen("libAppFramework.A.so",RTLD_LAZY);
+        read=handle?(ReadCds)dlsym(handle,symbol):0;
+    }
+    if(read) read(g_sysApp,property,handler);
+    if(handle) dlclose(handle);
+}
 
 void showDriveControls(bool allowed) {
     g_switchAllowed=allowed;
@@ -152,7 +190,9 @@ public:
                 if(sscanf(line,"XDRIVE ACTION %23s",action)==1)continue;
             }
             if(log)fclose(log);
-            verified=!strcmp(compatibility,"Verified");
+            const bool manual=!strcmp(compatibility,"Manual");
+            verified=!strcmp(compatibility,"Verified")||manual;
+            g_manual=manual;
             if(logPath==kCheckLog)g_hybrid=egs==0x0F1F20;
             if(g_hybrid && verified) {
                 if(ready<0)mode=24;
@@ -164,6 +204,7 @@ public:
             else if(g_hybrid && ready<0)mode=24;
             else if(verified && !g_hybrid)
                 mode=(!status && stopped==1) ? 26 : xdriveMode(status,function,qualifier,action);
+            else if(!strcmp(compatibility,"Manual candidate"))mode=51;
             else if(!strcmp(compatibility,"Diagnostic only"))mode=13;
             else mode=17;
         }
@@ -184,6 +225,7 @@ bool xdriveStart(const char* tool,bool switching=false) {
     if(!g_sysApp||g_xdrivePoll.active)return true;
     if(switching && !g_switchAllowed)return true;
     showDriveControls(false);
+    requestGearbox();
     g_xdrivePoll.logPath=switching?kSwitchLog:kCheckLog;
     g_xdrivePoll.rcPath=switching?kSwitchRc:kCheckRc;
     g_xdrivePoll.started=menuMs();
@@ -210,12 +252,12 @@ bool xdriveStart(const char* tool,bool switching=false) {
 void showParkSetting() {
     if (!g_sysApp) return;
     const bool enabled = xdrive::parkCheckEnabled();
-    g_sysApp->updateModel(37, g_hybrid || enabled);
+    g_sysApp->updateModel(37, g_hybrid || g_manual || enabled);
     static const bmw::Parcel* const visible = new bmw::Parcel(true);
     static const bmw::Parcel* const hidden = new bmw::Parcel(false);
-    g_sysApp->setProperty(31,1,g_hybrid ? *hidden : *visible);
-    g_sysApp->updateModel(19,bmw::TextID(g_hybrid ? 27 : 7));
-    g_sysApp->setProperty(21, 3, (g_hybrid || enabled) ? *visible : *hidden);
+    g_sysApp->setProperty(31,1,(g_hybrid || g_manual) ? *hidden : *visible);
+    g_sysApp->updateModel(19,bmw::TextID(g_manual ? 48 : (g_hybrid ? 27 : 7)));
+    g_sysApp->setProperty(21, 3, (g_hybrid || g_manual || enabled) ? *visible : *hidden);
 }
 
 bool parkSettingsFocus(void*, const bmw::Parcel& parcel) {
@@ -226,7 +268,7 @@ bool parkSettingsFocus(void*, const bmw::Parcel& parcel) {
 }
 
 bool toggleParkSetting(void*, const bmw::Parcel&) {
-    if (!g_hybrid && !g_xdrivePoll.active && !xdrive::saveParkCheck(!xdrive::parkCheckEnabled())) {
+    if (!g_hybrid && !g_manual && !g_xdrivePoll.active && !xdrive::saveParkCheck(!xdrive::parkCheckEnabled())) {
         puts("XDRIVE could not save Park check setting");
     }
     showParkSetting();
@@ -264,6 +306,8 @@ void destroy(bmw::IPluginApp* p) {
     bmw::PluginApp* app=reinterpret_cast<bmw::PluginApp*>(p);
     g_sysApp=0;
     g_hybrid=false;
+    g_manual=false;
+    xdrive::clearGearboxCds();
     g_switchAllowed=false;
     app->stop();
     delete app;

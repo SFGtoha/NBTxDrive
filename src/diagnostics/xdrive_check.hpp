@@ -87,8 +87,10 @@ int check(bool snapshot) {
     const unsigned addresses[] = {0x29, 0x19, 0x18};
     const char* const names[] = {"DSC", "LMV", "EGS"};
     unsigned ids[3];
+    bool egsSilent=false;
     for (unsigned i = 0; i < 3; ++i) {
         ids[i] = softwareId(readDid(most, target, addresses[i], 0xF150));
+        if(i==2) egsSilent=lastSilent;
         if (ids[i]) printf("XDRIVE %s %06X\n", names[i], ids[i]);
         else printf("XDRIVE %s unavailable\n", names[i]);
     }
@@ -113,12 +115,16 @@ int check(bool snapshot) {
         else puts("SNAPSHOT DDE neutral record unknown");
     }
     const GearboxEvidence gearbox=gearboxEvidence(ids[2],ddeId,neutral);
-    printf("XDRIVE GEARBOX %s\n",gearboxName(gearbox));
-    const char* profile = compatibility(ids[0], ids[1], ids[2], eme);
-    // Read-only candidate support. Diagnostic installation remains possible,
-    // but the unchanged switch worker still requires an explicitly verified EGS.
-    if (gearbox==GearboxManualCandidate && conventionalPair(ids[0],ids[1])) profile="Diagnostic only";
-    printf("XDRIVE STATUS %s\n", profile);
+    unsigned gearCount=0;
+    const bool cdsManual=freshManualCds(&gearCount);
+    const bool manual=manualProfile(ids[0],ids[1],ids[2],ddeId,neutral,egsSilent,cdsManual);
+    printf("XDRIVE GEARBOX %s\n",manual ? "Manual" : gearboxName(gearbox));
+    printf("SNAPSHOT MT cds_manual=%d gears=%u egs_silent=%d dde=%06X\n",cdsManual,gearCount,egsSilent,ddeId);
+    const char* profile=compatibility(ids[0],ids[1],ids[2],eme);
+    if(manual) profile="Manual";
+    else if(gearbox==GearboxManualCandidate&&conventionalPair(ids[0],ids[1])&&documentedDde(ddeId)&&egsSilent)
+        profile="Manual candidate";
+    printf("XDRIVE STATUS %s\n",profile);
     if (snapshot) {
         printRaw("DSC DBE1", readValue(most, target, 0x29, 0x22, 0xDBE1));
         printRaw("LMV 4002", readValue(most, target, 0x19, 0x22, 0x4002));
@@ -149,7 +155,7 @@ int check(bool snapshot) {
         fflush(stdout);
         finish(0);
     }
-    if (!hybrid && !strcmp(profile, "Verified")) {
+    if (!hybrid && (!strcmp(profile, "Verified")||manual)) {
         const std::vector<uint8_t> rpm = readValue(most, target, 0x12, 0x01, 0x0C);
         if (rpm.size() == 4 && rpm[0] == 0x41 && rpm[1] == 0x0C &&
             !(rpm[2] == 0xFF && rpm[3] == 0xFF))

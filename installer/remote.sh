@@ -270,10 +270,16 @@ esac
 result=0
 ./nbt_xdrive_check > "$tmp/check.txt" 2>&1 || result=$?
 grep -E '^XDRIVE (DSC|LMV|EGS|EME) [[:xdigit:]]{6}$' "$tmp/check.txt" || true
-grep -E '^XDRIVE GEARBOX (Automatic|Manual candidate|Unknown)$' "$tmp/check.txt" || true
+grep -E '^XDRIVE GEARBOX (Automatic|Manual|Manual candidate|Unknown)$' "$tmp/check.txt" || true
 if test "$result" = 0 && grep -qx 'XDRIVE STATUS Verified' "$tmp/check.txt"; then
     echo 'XDRIVE STATUS Verified'
     grep -E '^XDRIVE (DSC_LMV_FUNCTION|QUALIFIER) [[:xdigit:]]{2}$' "$tmp/check.txt" || true
+elif test "$result" = 0 && grep -qx 'XDRIVE STATUS Manual' "$tmp/check.txt"; then
+    echo 'XDRIVE STATUS Manual'
+    grep -E '^XDRIVE (DSC_LMV_FUNCTION|QUALIFIER) [[:xdigit:]]{2}$' "$tmp/check.txt" || true
+elif test "$result" = 0 && grep -qx 'XDRIVE STATUS Manual candidate' "$tmp/check.txt"; then
+    echo 'XDRIVE STATUS Manual candidate'
+    echo 'Manual gearbox candidate. Switching requires a fresh in-car CDS confirmation and neutral.'
 elif test "$result" = 0 && grep -qx 'XDRIVE STATUS Diagnostic only' "$tmp/check.txt"; then
     echo 'XDRIVE STATUS Diagnostic only'
     echo 'Switching is blocked. Installation is for diagnostics only.'

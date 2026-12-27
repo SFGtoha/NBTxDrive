@@ -13,6 +13,7 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t changed;
 static unsigned tunnel, ecu, pending, outerError;
 static bool answered, waiting, linkUp, linkLost;
+static bool lastSilent; // an unanswered request while transport stayed up, not a send/link/ECU error
 static std::vector<uint8_t> expected, result;
 static long long startedMs;
 
@@ -132,6 +133,7 @@ static std::vector<uint8_t> transact(nbt::most::Client& most, nbt::most::Msg& m,
     std::vector<uint8_t> copy;
     if (!rc) copy.swap(result);
     const unsigned busy = pending, outer = outerError;
+    lastSilent = sent && rc==ETIMEDOUT && !linkLost && !busy && !outer;
     pthread_mutex_unlock(&lock);
     const bool negative = copy.size() >= 3 && copy[0] == 0x7F;
     const char* outcome = !sent ? "send_failed" : rc == ETIMEDOUT ? "timeout" :

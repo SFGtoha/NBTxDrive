@@ -29,6 +29,11 @@ inline unsigned softwareId(const std::vector<uint8_t>& data, size_t offset = 0) 
     return id == 0xFFFFFF ? 0 : id;
 }
 
+inline unsigned identitySoftwareId(const std::vector<uint8_t>& raw) {
+    if(raw.size()<6||raw[0]!=0x62||raw[1]!=0xf1||raw[2]!=0x50) return 0;
+    return softwareId(raw,3);
+}
+
 inline const char* compatibility(unsigned dsc, unsigned lmv, unsigned egs, unsigned eme = 0) {
     if (!dsc || !lmv || !egs) return "Identification failed";
     for (size_t i = 0; i < sizeof(verified) / sizeof(verified[0]); ++i) {

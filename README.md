@@ -47,6 +47,7 @@ The installer supports English and Russian. Confirmation phrases and exported NB
 | Installer result | What to do |
 | --- | --- |
 | Verified | All required IDs match, including EME for the 40e. See the matrix for vehicle test results. The plugin rechecks compatibility before switching. |
+| Manual candidate / Manual | Documentation-based manual gearbox detection. Installation is possible on matching documented ECUs; changing drive mode requires fresh positive in-car CDS, learned neutral, released clutch, engine running, zero speed and a known DSC/LMV state. Hardware result not yet verified. |
 | Diagnostic only | Type `I CONFIRM` to install for diagnostics. Switching is blocked. |
 | Identification failed | An ID could not be read. Installation and switching are blocked. Check the connection and retry. |
 

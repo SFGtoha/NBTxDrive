@@ -53,6 +53,10 @@ def resource(name,data):
         ("LMV state unknown","Статус LMV неизвестен"),
         ("DSC state unknown","Статус DSC неизвестен"),
         ("xDrive already OFF","xDrive уже выключен"),
+        ("Gearbox in neutral","Коробка в нейтрали"),
+        ("Shift to neutral, release clutch","Нейтраль, отпустите сцепление"),
+        ("Manual gearbox conditions unavailable","Условия МКПП не подтверждены"),
+        ("Manual gearbox not confirmed","Тип МКПП не подтверждён"),
     ]
     for key,pair in enumerate(messages,29):
         lines[key]=pair[int(ru)]
