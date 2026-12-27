@@ -55,7 +55,8 @@ known_own_id() {
     case "$own_value" in ''|*[!0-9]*) return 1 ;; esac
     own_number=$(id_number "$own_value") || return 1
     case "$own_number" in 214|6[0-9][0-9]) ;; *) return 1 ;; esac
-    sed -e 's/<id>[0-9][0-9]*<\/id>/<id>214<\/id>/' "$own_path" > "$tmp/own-canonical.manifest" || return 1
+    tr -d '\r' < "$own_path" > "$tmp/own-lf.manifest" || return 1
+    sed -e 's/<id>[0-9][0-9]*<\/id>/<id>214<\/id>/' "$tmp/own-lf.manifest" > "$tmp/own-canonical.manifest" || return 1
     "$compare" "$tmp/canonical.manifest" "$tmp/own-canonical.manifest" >/dev/null 2>&1 || return 1
     printf '%s\n' "$own_number"
 }
@@ -227,7 +228,7 @@ if test -f ../nbt_compare; then
     chmod 700 ../nbt_compare
     compare=../nbt_compare
 fi
-cp NbtXDrive.manifest "$tmp/canonical.manifest"
+tr -d '\r' < NbtXDrive.manifest > "$tmp/canonical.manifest"
 verify() {
     failed=0
     for name in $files; do
@@ -235,6 +236,10 @@ verify() {
         if test -L "$path" || ! test -f "$path"; then
             echo "MISSING: $name"
             failed=1
+        elif test "$name" = NbtXDrive.manifest; then
+            expected_manifest_id=$(known_own_id NbtXDrive.manifest) || { echo "DIFF: $name"; failed=1; continue; }
+            actual_manifest_id=$(known_own_id "$path") || { echo "DIFF: $name"; failed=1; continue; }
+            if test "$expected_manifest_id" != "$actual_manifest_id"; then echo "DIFF: $name"; failed=1; fi
         elif ! "$compare" "$name" "$path" >/dev/null; then
             echo "DIFF: $name"
             failed=1
