@@ -255,7 +255,7 @@ def display_reply(text):
         return text
     translations = {
         "ETCH_CLEAR 214": "ID плагина 214: конфликтов не найдено.",
-        "ETCH_UNKNOWN": "ID плагина 214: результат проверки неизвестен.",
+        "ETCH_UNKNOWN": "ID плагина: результат проверки неизвестен.",
         "Plugin ID check failed. Installation stopped.": "Проверка ID плагина не пройдена. Установка остановлена.",
         "Plugin ID changed. Installation stopped.": "ID плагина изменился. Установка остановлена.",
         "Installer busy. If interrupted, restart iDrive and retry.": "Установщик занят. Если работа прервалась, перезапустите iDrive и повторите.",

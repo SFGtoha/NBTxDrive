@@ -332,7 +332,7 @@ class SSHSession:
                     r"|Already installed\. All seven files match\.|All seven files match this installer\."
                     r"|(?:MISSING|DIFF|PERMISSIONS): [\w.-]{1,80}|PLUGINS_[A-Z_]+|ABSENT|UNKNOWN"
                     r"|XDRIVE STATUS (?:Verified|Diagnostic only|Identification failed)"
-                    r"|ETCH_(?:CLEAR 214|UNKNOWN|CONFLICT 214 [A-Za-z0-9._-]{1,80})"
+                    r"|ETCH_(?:CLEAR 214|SELECTED (?:214|6[0-9]{2})|UNKNOWN|CONFLICT (?:214|6[0-9]{2}) [A-Za-z0-9._-]{1,80})"
                     r"|XDRIVE GEARBOX (?:Automatic|Manual candidate|Unknown)"
                     r"|(?:->|<-) \(\d+\):(?: [0-9A-F]{2}){1,16}|reset accepted \(51 01\), rebooting"
                     r"|reset refused: 7F 11 [0-9A-F]{2}|no reset sent \(-n\)|unexpected answer, \d+ bytes)", line):
@@ -806,7 +806,7 @@ def set_stage(key):
 
 def clear_result(*_):
     snapshot.set("xDrive · —")
-    etch.set(tr("Plugin ID 214 · not checked", "ID плагина 214 · не проверен"))
+    etch.set(tr("Plugin ID · not checked", "ID плагина · не проверен"))
     report_link.set("")
     installed.set("—")
     status.set(tr("Connect to check compatibility automatically.", "Подключитесь для автоматической проверки совместимости."))
@@ -958,11 +958,15 @@ def poll():
                 event.set()
             elif kind == "identification":
                 text = args[0]
-                conflicts = re.findall(r"^ETCH_CONFLICT 214 ([A-Za-z0-9._-]{1,80})$", text, re.MULTILINE)
-                if conflicts:
-                    etch.set(tr("Plugin ID 214 occupied: ", "ID плагина 214 занят: ") + ", ".join(dict.fromkeys(conflicts)))
-                elif "ETCH_UNKNOWN" in text.splitlines():
-                    etch.set(tr("Plugin ID 214 · check incomplete", "ID плагина 214 · проверка не завершена"))
+                chosen = re.findall(r"^ETCH_SELECTED (214|6[0-9]{2})$", text, re.MULTILINE)
+                conflicts = re.findall(r"^ETCH_CONFLICT (?:214|6[0-9]{2}) ([A-Za-z0-9._-]{1,80})$", text, re.MULTILINE)
+                if "ETCH_UNKNOWN" in text.splitlines():
+                    etch.set(tr("Plugin ID · check incomplete", "ID плагина · проверка не завершена"))
+                elif chosen:
+                    suffix = (tr(" · conflicts: ", " · занятые: ") + ", ".join(dict.fromkeys(conflicts))) if conflicts else ""
+                    etch.set(tr("Plugin ID selected: ", "Выбран ID плагина: ") + chosen[-1] + suffix)
+                elif conflicts:
+                    etch.set(tr("Plugin ID occupied: ", "ID плагина занят: ") + ", ".join(dict.fromkeys(conflicts)))
                 elif "ETCH_CLEAR 214" in text.splitlines():
                     etch.set(tr("Plugin ID 214 · no conflict found", "ID плагина 214 · конфликтов не найдено"))
                 match = re.search(r"^XDRIVE STATUS (Verified|Diagnostic only|Identification failed)$",

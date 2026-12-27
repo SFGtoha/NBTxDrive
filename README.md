@@ -22,7 +22,7 @@ NBTxDrive adds **Vehicle information → xDrive** to the original BMW NBT. Openi
 **Auto** checks ports 22 and 31 by default. You can enter any port from 1 to 65535 manually. The installer remembers the address and port selection mode. It never saves the password.
 
 **Connect** keeps the SSH session open, reads the installed plugin and automatically checks compatibility without installing or switching. If Plugins is unavailable, let iDrive finish starting and retry; first installation can safely create a missing Plugins directory.
-The connection check also scans the installed plugin manifests for conflicts with Etch ID 214. Installation/update stops if the ID is occupied by another application or the scan is inconclusive; no foreign files are removed.
+The installer scans writable and stock plugin manifests, preserves its previous ID if free, otherwise chooses 214 or a free alternative from 600–699. It changes only the NBTxDrive manifest and stops if the inventory is inconclusive; no foreign files are changed.
 
 Wait for the switching result. If an ECU times out or the state is unconfirmed, avoid repeated commands. Use **Save logs** before restarting NBT. The file includes installer and plugin versions, request timings, the last ten attempts and the latest polling and switching errors. Extra LMV readings reflect export time. An ECU response alone cannot establish mechanical disengagement.
 

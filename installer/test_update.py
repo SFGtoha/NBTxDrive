@@ -153,14 +153,18 @@ class Transaction(unittest.TestCase):
         template='<plugin><config><dependencies><pluginAppConnector><type>Etch</type><id>{}</id></pluginAppConnector></dependencies></config></plugin>'
         manifest.write_text(template.format(214),encoding="ascii")
         self.assertIn(b"ETCH_CONFLICT 214 OtherApp", self.invoke("check"))
-        self.assertIn(b"Installation stopped", self.invoke("install",4))
-        self.assertFalse(self.plugin.exists())
+        self.assertIn(b"ETCH_SELECTED 600",self.invoke("install"))
+        self.assertIn(b"<id>600</id>",(self.plugin/"NbtXDrive.manifest").read_bytes())
         self.assertEqual(manifest.read_text(),template.format(214))
+        self.invoke("verify")
         manifest.write_text(template.format(215),encoding="ascii")
-        self.invoke("install"); self.assertTrue(self.plugin.exists())
-        manifest.write_text(template.format("0xD6"),encoding="ascii")
-        old=(self.plugin/"libNbtXDrive.so").read_bytes()
-        self.invoke("update",4); self.assertEqual((self.plugin/"libNbtXDrive.so").read_bytes(),old)
+        # The installed ID remains stable even if the default becomes free.
+        self.assertIn(b"ETCH_SELECTED 600",self.invoke("update"))
+        manifest.write_text(template.format(600),encoding="ascii")
+        # Renew the conflicting ID automatically; the original default is free.
+        self.assertIn(b"ETCH_SELECTED 214",self.invoke("update"))
+        self.assertEqual(manifest.read_text(),template.format(600))
+        self.invoke("verify")
 
     def test_etch_unknown_and_own_manifest(self):
         self.invoke("install")
@@ -173,7 +177,7 @@ class Transaction(unittest.TestCase):
         self.invoke("update",4)
         manifest.unlink(); own=self.plugin/"NbtXDrive.manifest"
         own.write_text(own.read_text().replace("<name>NbtXDrive</name>","<name>Different</name>"))
-        self.assertIn(b"ETCH_CONFLICT 214 NbtXDrive",self.invoke("check"))
+        self.assertIn(b"ETCH_UNKNOWN",self.invoke("check"))
         self.invoke("update",4)
 
     def test_missing_plugins_folder(self):
