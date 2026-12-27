@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <unistd.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <vector>
 
@@ -13,6 +14,9 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t changed;
 static unsigned tunnel, ecu, pending, outerError;
 static bool answered, waiting, linkUp, linkLost;
+static bool everAttached, registrySeen, linkInvalid, discoveryNoAttach, supervisedTrace;
+static unsigned selectedTunnel;
+static pid_t supervisingParent;
 static bool lastSilent; // an unanswered request while transport stayed up, not a send/link/ECU error
 static std::vector<uint8_t> expected, result;
 static long long startedMs;
@@ -24,14 +28,14 @@ static long long millis() {
 }
 
 static void __attribute__((noreturn)) finish(int code) {
-    printf("TRACE total_ms=%lld rc=%d\n", millis() - startedMs, code);
+    printf(supervisedTrace?"TRACE attempt_ms=%lld rc=%d\n":"TRACE total_ms=%lld rc=%d\n", millis() - startedMs, code);
     fflush(stdout);
     _exit(code);
 }
 
 static void beginTrace(const char* operation) {
     startedMs = millis();
-    printf("TRACE worker=v0.2.3 operation=%s monotonic_ms=%lld epoch_s=%lld\n", operation, startedMs, (long long)time(NULL));
+    if(!supervisedTrace) printf("TRACE worker=v0.2.3 operation=%s monotonic_ms=%lld epoch_s=%lld\n", operation, startedMs, (long long)time(NULL));
     fflush(stdout);
     pthread_condattr_t attr;
     if (startedMs < 0 || pthread_condattr_init(&attr) ||
@@ -43,12 +47,14 @@ static void beginTrace(const char* operation) {
 }
 
 // Called under lock. A reply received before the caller starts waiting is valid.
-static int waitLocked(bool discovery, unsigned seconds) {
+static int waitLocked(bool discovery, unsigned timeoutMs) {
     struct timespec deadline;
     if (clock_gettime(CLOCK_MONOTONIC, &deadline)) return EINVAL;
-    deadline.tv_sec += seconds;
+    deadline.tv_sec += timeoutMs/1000;
+    deadline.tv_nsec += (timeoutMs%1000)*1000000L;
+    if(deadline.tv_nsec>=1000000000L){++deadline.tv_sec;deadline.tv_nsec-=1000000000L;}
     while (discovery ? (!tunnel || !linkUp) : !answered) {
-        if (!discovery && linkLost) return ENOTCONN;
+        if(linkInvalid||(!discovery&&linkLost)) return ENOTCONN;
         const int rc = pthread_cond_timedwait(&changed, &lock, &deadline);
         if (rc && rc != EINTR) return rc;
     }
@@ -57,35 +63,56 @@ static int waitLocked(bool discovery, unsigned seconds) {
 
 static void linkState(nbt::most::LinkState state, void*) {
     pthread_mutex_lock(&lock);
-    linkUp = state == nbt::most::kUp;
-    if (!linkUp && waiting) linkLost = true;
+    if(state!=nbt::most::kDetached) everAttached=true;
+    if((state==nbt::most::kDetached&&everAttached)||state==nbt::most::kRefused||state==nbt::most::kCommNotOk) {
+        linkInvalid=true;
+        tunnel=0;
+    }
+    linkUp=state==nbt::most::kUp&&!linkInvalid;
+    if(!linkUp&&waiting) linkLost=true;
     pthread_cond_signal(&changed);
     pthread_mutex_unlock(&lock);
 }
 
 static unsigned waitTunnel() {
     pthread_mutex_lock(&lock);
-    const int rc = waitLocked(true, 8);
-    const unsigned target = rc ? 0 : tunnel;
+    const int rc=waitLocked(true,8000);
+    const unsigned target=rc||linkInvalid?0:tunnel;
+    if(target) selectedTunnel=target;
+    discoveryNoAttach=rc==ETIMEDOUT&&!everAttached&&!registrySeen&&!linkInvalid;
+    const bool attached=everAttached, invalid=linkInvalid;
     pthread_mutex_unlock(&lock);
-    printf("TRACE discovery_ms=%lld result=%s wait_rc=%d\n", millis() - startedMs,
-           !rc ? "ok" : rc == ETIMEDOUT ? "timeout" : "wait_error", rc);
+    printf("TRACE discovery_ms=%lld result=%s wait_rc=%d\n",millis()-startedMs,
+           target?"ok":discoveryNoAttach?"no_attach":invalid?"link_invalid":rc==ETIMEDOUT?"timeout":"wait_error",rc);
+    printf("XDRIVE MOST %s attached=%d tunnel=%04X\n",target?"ready":discoveryNoAttach?"no_attach":invalid?"link_invalid":"no_tunnel",attached,target);
+    const char* minor=getenv("NBT_MOST_MINOR");
+    if(target) printf("XDRIVE MOST_REQUESTED 4.%s\n",minor&&!strcmp(minor,"3")?"3":"4");
     fflush(stdout);
     return target;
 }
 
-static void registry(uint32_t id, const uint8_t* data, uint32_t length, void*) {
-    if (id != nbt::most::kAttrRegistry || length < 4) return;
-    const unsigned count = nbt::most::rdLe32(data);
-    for (unsigned i = 0; i < count && i < (length - 4) / 4; ++i) {
-        const uint8_t* row = data + 4 + 4 * i;
-        if (nbt::most::rdLe16(row + 2) != 0x06F0) continue;
-        pthread_mutex_lock(&lock);
-        tunnel = nbt::most::rdLe16(row);
-        pthread_cond_signal(&changed);
-        pthread_mutex_unlock(&lock);
-        break;
+static void registry(uint32_t id,const uint8_t* data,uint32_t length,void*) {
+    if(id!=nbt::most::kAttrRegistry) return;
+    bool bad=!data||length<4;
+    unsigned found=0;
+    if(!bad) {
+        const unsigned count=nbt::most::rdLe32(data);
+        bad=(length-4)%4!=0||count!=(length-4)/4;
+        for(unsigned i=0;!bad&&i<count;++i) {
+            const uint8_t* row=data+4+4*i;
+            if(nbt::most::rdLe16(row+2)!=0x06F0) continue;
+            const unsigned address=nbt::most::rdLe16(row);
+            if(found||!address||address==0xFFFF) bad=true;
+            else found=address;
+        }
     }
+    pthread_mutex_lock(&lock);
+    registrySeen=true;
+    if(bad||(selectedTunnel&&found!=selectedTunnel)) {
+        linkInvalid=true; linkUp=false; linkLost=true; tunnel=0;
+    } else if(!linkInvalid) tunnel=found;
+    pthread_cond_signal(&changed);
+    pthread_mutex_unlock(&lock);
 }
 
 static void response(const nbt::most::View& m, void*) {
@@ -115,7 +142,7 @@ static void response(const nbt::most::View& m, void*) {
 }
 
 static std::vector<uint8_t> transact(nbt::most::Client& most, nbt::most::Msg& m,
-        unsigned address, unsigned service, unsigned identifier, const uint8_t* prefix, size_t count) {
+        unsigned address, unsigned service, unsigned identifier, const uint8_t* prefix, size_t count, unsigned timeoutMs=4000) {
     const long long start = millis();
     pthread_mutex_lock(&lock);
     ecu = address;
@@ -123,12 +150,14 @@ static std::vector<uint8_t> transact(nbt::most::Client& most, nbt::most::Msg& m,
     answered = false;
     pending = outerError = 0;
     result.clear();
-    linkLost = !linkUp;
-    waiting = true;
+    linkLost = !linkUp || linkInvalid || !selectedTunnel || tunnel!=selectedTunnel;
+    if(service==0x2e&&supervisingParent>0&&getppid()!=supervisingParent) linkLost=true;
+    const bool canSend=!linkLost;
+    waiting = canSend;
     pthread_mutex_unlock(&lock);
-    const bool sent = most.send(m);
+    const bool sent = canSend && most.send(m);
     pthread_mutex_lock(&lock);
-    const int rc = sent ? waitLocked(false, 4) : EIO;
+    const int rc = sent ? waitLocked(false, timeoutMs) : canSend?EIO:ENOTCONN;
     waiting = false;
     std::vector<uint8_t> copy;
     if (!rc) copy.swap(result);
@@ -136,7 +165,7 @@ static std::vector<uint8_t> transact(nbt::most::Client& most, nbt::most::Msg& m,
     lastSilent = sent && rc==ETIMEDOUT && !linkLost && !busy && !outer;
     pthread_mutex_unlock(&lock);
     const bool negative = copy.size() >= 3 && copy[0] == 0x7F;
-    const char* outcome = !sent ? "send_failed" : rc == ETIMEDOUT ? "timeout" :
+    const char* outcome = !canSend ? "link_lost" : !sent ? "send_failed" : rc == ETIMEDOUT ? "timeout" :
         rc == ENOTCONN ? "link_lost" : rc ? "wait_error" : outer ? "tunnel_negative" : negative ? "ecu_negative" : "reply";
     printf("TRACE ecu=%02X service=%02X id=%04X elapsed_ms=%lld result=%s pending=%u wait_rc=%d",
            address, service, identifier, millis()-start, outcome, busy, rc);

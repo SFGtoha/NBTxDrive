@@ -110,7 +110,7 @@ int discover(unsigned& target) {
     int out;
     if (invalid) out = LinkFailed;
     else if (xdrive::linkUp && xdrive::tunnel) {
-        target = activeTarget = xdrive::tunnel;
+        target = activeTarget = xdrive::selectedTunnel = xdrive::tunnel;
         out = Readable;
     } else if (waitRc != ETIMEDOUT) out = WorkerFailed;
     else if (!everAttached) out = NoAttach;

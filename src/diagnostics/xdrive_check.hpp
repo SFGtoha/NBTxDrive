@@ -83,7 +83,7 @@ int check(bool snapshot) {
         !most.addDevCtrl(0x06F0) || !most.addRoute(0x06, 0xF0, 0x050, nbt::most::kAny, &response, NULL) ||
         !most.start("NBTPROJ_XDRIVE")) { puts("TRACE MOST start failed"); finish(1); }
     const unsigned target = waitTunnel();
-    if (!target) { puts("XDRIVE no MOST diagnostic tunnel"); fflush(stdout); finish(2); }
+    if (!target) { puts("XDRIVE no MOST diagnostic tunnel"); fflush(stdout); finish(discoveryNoAttach?10:2); }
     const unsigned addresses[] = {0x29, 0x19, 0x18};
     const char* const names[] = {"DSC", "LMV", "EGS"};
     unsigned ids[3];

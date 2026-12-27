@@ -9,6 +9,7 @@ struct PollDiagnostic {
     bool rejected;
     PollDiagnostic():error(0),reason(0),rejected(false) {}
     void observe(const char* line) {
+        if(!strncmp(line,"TRACE transport attempt=",24)){error=reason=0;rejected=false;return;}
         if (strstr(line,"no MOST diagnostic tunnel") || strstr(line,"TRACE MOST start failed")) {
             error=29;
             return;

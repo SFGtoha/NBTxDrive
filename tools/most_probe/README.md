@@ -111,3 +111,8 @@ Return codes: 0 all three IDs read; 10 no attachment; 11 DSI setup failure;
 15 worker failure; 16 watchdog timeout; 130 interrupted; 2 invalid args.
 Every result states `switch_authorized=0`. Inherited TRACE helper's
 `worker=v0.2.3` identifies the base diagnostic helper, not a new product release.
+
+The production sources now use the same no-attachment-only fallback rule in
+a separate supervisor. This standalone probe remains strictly read-only; it
+is still valuable for an independent early-NBT transport trace. A request at
+minor 4.3 does not determine the actual server minor or the physical mode.

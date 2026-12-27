@@ -11,6 +11,7 @@
 #include <unistd.h>
 #include <vector>
 #include "most_wait.hpp"
+#include "most_supervisor.hpp"
 
 namespace xdrive {
 std::vector<uint8_t> exchange(nbt::most::Client& most, unsigned target, unsigned address,
@@ -35,7 +36,7 @@ int changeMode(bool enable) {
         !most.addDevCtrl(0x06F0) || !most.addRoute(0x06, 0xF0, 0x050, nbt::most::kAny, &response, NULL) ||
         !most.start("NBTPROJ_XDTEST")) { puts("TRACE MOST start failed"); finish(1); }
     const unsigned target = waitTunnel();
-    if (!target) { puts("XDRIVE no MOST diagnostic tunnel"); fflush(stdout); finish(2); }
+    if (!target) { puts("XDRIVE no MOST diagnostic tunnel"); fflush(stdout); finish(discoveryNoAttach?10:2); }
 
     const unsigned read = 0x22;
     const std::vector<uint8_t> dsc = exchange(most, target, 0x29, read, 0xF150);
@@ -150,7 +151,7 @@ int changeMode(bool enable) {
 
 int main(int argc, char** argv) {
     if (argc != 2) return 2;
-    if (!strcmp(argv[1], "enable")) return xdrive::changeMode(true);
-    if (!strcmp(argv[1], "disable")) return xdrive::changeMode(false);
+    if (!strcmp(argv[1], "enable")) return xdrive::superviseMost("ON",&xdrive::changeMode,true,38000);
+    if (!strcmp(argv[1], "disable")) return xdrive::superviseMost("OFF",&xdrive::changeMode,false,38000);
     return 2;
 }

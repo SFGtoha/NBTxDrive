@@ -5,7 +5,7 @@
 #include <vector>
 #include <pthread.h>
 namespace nbt { namespace most {
-enum LinkState { kUp, kDetached };
+enum LinkState { kDetached, kRegistering, kRefused, kCommNotOk, kUp };
 struct Msg {};
 struct View { unsigned src; const uint8_t* data; size_t len; };
 const unsigned kAttrRegistry=42;
@@ -43,6 +43,7 @@ int main() {
     linkState(nbt::most::kUp,0);
     assert(waitTunnel()==1);
     for(int i=0;i<7;++i) {
+        linkInvalid=false; tunnel=selectedTunnel=1;
         linkState(nbt::most::kUp,0);
         nbt::most::Client c={i};
         nbt::most::Msg m;

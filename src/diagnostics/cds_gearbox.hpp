@@ -134,8 +134,8 @@ inline bool freshManualCds(unsigned* gearCount=0) {
     fclose(stream);
     const long long now=gearboxClockMs();
     // The HMI requests a fresh property at each operation. The bounded age
-    // allows discovery plus a silent EGS query but rejects stale RAM data.
-    if(fields!=2||gears<4||gears>8||stamp<0||now<stamp||now-stamp>15000) return false;
+    // allows two discovery attempts plus a silent EGS query but rejects stale RAM data.
+    if(fields!=2||gears<4||gears>8||stamp<0||now<stamp||now-stamp>28000) return false;
     if(gearCount) *gearCount=gears;
     return true;
 }
