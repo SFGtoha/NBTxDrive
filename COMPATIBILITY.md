@@ -4,9 +4,9 @@
 
 **Только BMW NBT / Original BMW NBT only**
 
-В тестовой версии нажмите **Подключиться**, совместимость проверится автоматически (в v0.2.3 — **Проверить совместимость**). Кузов и год помогут найти отзывы. Статус **Verified** определяется по [комбинации ID блоков](#profiles).
+Начиная с v0.3.0 нажмите **Подключиться**, совместимость проверится автоматически (в v0.2.3 — **Проверить совместимость**). Кузов и год помогут найти отзывы. Статус **Verified** определяется по [комбинации ID блоков](#profiles).
 
-In the test installer use **Connect** for automatic identification (v0.2.3: **Check compatibility**). Use the chassis to find owner reports. **Verified** requires a matching [set of ECU IDs](#profiles).
+Starting with v0.3.0, use **Connect** for automatic identification (v0.2.3: **Check compatibility**). Use the chassis to find owner reports. **Verified** requires a matching [set of ECU IDs](#profiles).
 
 <!-- vehicles:start -->
 

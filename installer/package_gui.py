@@ -27,7 +27,7 @@ target = "macos-" + platform.machine() if mac else "windows"
 archive = dist / f"NBTxDrive-{version}-{target}.zip"
 app = "NBTxDrive.app" if mac else "NBTxDrive-Installer-GUI.exe"
 files = {"Docs/" + name: repo / name for name in (
-    "README.md", "README.ru.md", "COMPATIBILITY.md", "VEHICLES.csv",
+    "README.md", "README.ru.md", "CHANGELOG.md", "COMPATIBILITY.md", "VEHICLES.csv",
 )}
 # Preserve the relative links in both guides when the next release is packaged.
 files["Docs/docs/INSTALLER-UX.md"] = repo / "docs/INSTALLER-UX.md"

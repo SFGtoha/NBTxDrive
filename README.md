@@ -1,17 +1,17 @@
 # NBTxDrive
 
-**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.3/NBTxDrive-v0.2.3-windows.zip>)** · [Инструкция на русском](README.ru.md)
+**[Скачать установщик для Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.3.0/NBTxDrive-v0.3.0-windows.zip>)** · [Инструкция на русском](README.ru.md)
 
-**[Download for Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.3/NBTxDrive-v0.2.3-windows.zip>)** · [All releases](https://github.com/SFGtoha/NBTxDrive/releases) · [Compatibility](COMPATIBILITY.md) · [Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
+**[Download for Windows · ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.3.0/NBTxDrive-v0.3.0-windows.zip>)** · [All releases](https://github.com/SFGtoha/NBTxDrive/releases) · [Compatibility](COMPATIBILITY.md) · [Report a bug](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml)
 
-**[Mac · Apple Silicon](https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.3/NBTxDrive-v0.2.3-macos-arm64.zip)** · **[Mac · Intel](https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.3/NBTxDrive-v0.2.3-macos-x86_64.zip)**
+**[Mac · Apple Silicon](https://github.com/SFGtoha/NBTxDrive/releases/download/v0.3.0/NBTxDrive-v0.3.0-macos-arm64.zip)** · **[Mac · Intel](https://github.com/SFGtoha/NBTxDrive/releases/download/v0.3.0/NBTxDrive-v0.3.0-macos-x86_64.zip)**
 
 Extract the ZIP for your system. Run **NBTxDrive-Installer-GUI.exe** on Windows or open **NBTxDrive.app** on macOS. The Mac app is not notarized by Apple. Code → Download ZIP downloads the source code.
 
 NBTxDrive adds **Vehicle information → xDrive** to the original BMW NBT. Opening the menu checks the drive status. The plugin offers xDrive ON and OFF. [Owner reports](COMPATIBILITY.md) · [Supported ID combinations](COMPATIBILITY.md#profiles). **NBT EVO is unsupported.**
 
 > [!WARNING]
-> This plugin changes drivetrain behavior. The developer observed a stability warning with xDrive OFF and, once, a test-mode warning with a brief change in vehicle behavior. The cause remains unknown. You can check compatibility without installing or switching modes.
+> This plugin changes drivetrain behavior. New v0.3.0 manual gearbox detection, early MOST fallback, alternative Etch IDs and integrated SSH access have not yet been verified on real vehicles. Do not treat command acknowledgements as proof of mechanical disengagement; retain normal AWD if the result is uncertain. The developer observed a stability warning with xDrive OFF and, once, a test-mode warning with a brief change in vehicle behavior. The cause remains unknown. You can check compatibility without installing or switching modes.
 
 ![Earlier NBTxDrive layout on a BMW X5 F15](images/f15-idrive-xdrive.png)
 
@@ -26,7 +26,7 @@ The installer scans writable and stock plugin manifests, preserves its previous 
 
 Wait for the switching result. If an ECU times out or the state is unconfirmed, avoid repeated commands. Use **Save logs** before restarting NBT. The file includes installer and plugin versions, request timings, the last ten attempts and the latest polling and switching errors. Extra LMV readings reflect export time. An ECU response alone cannot establish mechanical disengagement.
 
-[Suggest an improvement](https://github.com/SFGtoha/NBTxDrive/issues/new?template=feature.yml)
+[Release changes](CHANGELOG.md) · [Suggest an improvement](https://github.com/SFGtoha/NBTxDrive/issues/new?template=feature.yml)
 
 The installer supports English and Russian. Confirmation phrases and exported NBT logs stay unchanged.
 
@@ -40,9 +40,9 @@ The installer supports English and Russian. Confirmation phrases and exported NB
 2. Open the extracted installer. It includes an SSH client. Enter the **NBT address** (default `169.254.199.99`) and **Root password**. Use a trusted direct connection on first use. The installer automatically remembers the SSH fingerprint per address and blocks changed keys. When replacing the NBT or switching cars at the same address, independently verify the new device first. Then close the installer and rename `%LOCALAPPDATA%\NBTxDrive\hosts` to reset all saved fingerprints.
 3. Click **Connect** to check compatibility automatically. Use **More → Check compatibility again** if needed. Copy the three software IDs next to DSC, LMV and EGS. On the 40e, also check the EME ID. See the [compatibility matrix](COMPATIBILITY.md).
 
-![New NBTxDrive 0.2.4 Windows installer](images/installer-v024-en.png)
+![New NBTxDrive Windows installer](images/installer-v024-en.png)
 
-*The v0.2.4 candidate before connecting; published v0.2.3 has the previous UI.*
+*New installer shown in the preceding v0.2.4 development build; v0.3.0 uses the same layout.*
 
 | Installer result | What to do |
 | --- | --- |
@@ -51,7 +51,7 @@ The installer supports English and Russian. Confirmation phrases and exported NB
 | Diagnostic only | Type `I CONFIRM` to install for diagnostics. Switching is blocked. |
 | Identification failed | An ID could not be read. Installation and switching are blocked. Check the connection and retry. |
 
-After the check, click **Save logs** while parked in P. On the 40e, record the READY indication and whether the petrol engine is running. On other vehicles, leave the engine idling. Then choose **More → Request compatibility** to open a GitHub draft with the installer version and three IDs. Missing IDs appear as `Unknown`. Edit the title, add your vehicle and year, and attach the required `.log` file manually. Remove VIN, serial numbers, credentials and personal information before uploading.
+After the check, click **Save logs** with the vehicle safely stationary, in P for automatic gearboxes or neutral for manuals. On the 40e, record the READY indication and whether the petrol engine is running. On other vehicles, leave the engine idling. Then choose **More → Request compatibility** to open a GitHub draft with the installer version and three IDs. Missing IDs appear as `Unknown`. Edit the title, add your vehicle and year, and attach the required `.log` file manually. Remove VIN, serial numbers, credentials and personal information before uploading.
 
 ## Install and open the menu
 
@@ -82,7 +82,7 @@ In **Vehicle information → xDrive → Settings**, **Check selector in P** is e
 
 ## Troubleshooting and removal
 
-- **No EXE in the archive?** Download [the Windows ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.3/NBTxDrive-v0.2.3-windows.zip>) on your PC. The `.sha256` file is a [checksum](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.2.3/NBTxDrive-v0.2.3-windows.zip.sha256>).
+- **No EXE in the archive?** Download [the Windows ZIP](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.3.0/NBTxDrive-v0.3.0-windows.zip>) on your PC. The `.sha256` file is a [checksum](<https://github.com/SFGtoha/NBTxDrive/releases/download/v0.3.0/NBTxDrive-v0.3.0-windows.zip.sha256>).
 - **Connection failed?** Check the ENET connection, NBT address, SSH access and root password. Copy the exact error text for your report.
 - **Need logs?** Before rebooting, click **Save logs** and choose a file. The file includes available menu and switching logs plus a fresh read-only snapshot with raw DSC and LMV replies, engine RPM, vehicle speed, EGS selector data and DSC/LMV fault codes and status bytes. This works over SSH even before plugin installation. Enter the NBT software version manually in the compatibility report. `(missing)` means the file was unavailable. For installer errors, save the log before closing the window. Remove VIN, credentials and personal information before [submitting a report](https://github.com/SFGtoha/NBTxDrive/issues/new?template=bug.yml).
 - **Remove the plugin?** Proceed only if the status is already **xDrive ON**. Click **Uninstall**, type `UNINSTALL`, then confirm the restart.
