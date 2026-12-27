@@ -1,7 +1,9 @@
 """Run the actual transaction in an isolated tree with simulated QNX workers."""
 import io
+import os
 from pathlib import Path
 import queue
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -10,10 +12,36 @@ from unittest.mock import patch
 
 import gui
 
-BASH = Path("C:/Program Files/Git/bin/bash.exe")
+
+def git_bash():
+    # A QNX or WSL bash on PATH cannot run these Windows transaction fixtures.
+    if os.name != "nt":
+        return None
+    override = os.environ.get("NBT_GIT_BASH")
+    if override:
+        if not Path(override).is_file():
+            raise FileNotFoundError(override)
+        return Path(override)
+    roots = []
+    git = shutil.which("git.exe")
+    if git:
+        folder = Path(git).resolve().parent
+        if folder.name.lower() in {"cmd", "bin"}:
+            roots.append(folder.parent)
+    for var in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"):
+        if os.environ.get(var):
+            roots.append(Path(os.environ[var]) / "Git")
+    for root in roots:
+        bash = root / "bin/bash.exe"
+        if bash.is_file() and (root / "cmd/git.exe").is_file():
+            return bash
+    return None
 
 
-@unittest.skipUnless(BASH.exists(), "Git Bash required")
+BASH = git_bash()
+
+
+@unittest.skipUnless(BASH, "Git Bash required")
 class Transaction(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -45,9 +73,12 @@ class Transaction(unittest.TestCase):
         xml = self.plugin / "NbtXDrive.xml"
         if expected is None:
             expected = gui.installed_version(xml.read_text("utf8")) if xml.exists() else ""
-        result = subprocess.run([BASH, "--noprofile", "--norc", "-c",
-                                 'export STATUS="$3"\n' + self.script, "test", action, expected, status],
-                                cwd=self.root, input=self.archive, capture_output=True, timeout=20)
+        script_path = self.root / "remote.sh"
+        script_path.write_text(self.script, encoding="ascii")
+        env = os.environ.copy()
+        env["STATUS"] = status
+        result = subprocess.run([BASH, "--noprofile", "--norc", str(script_path), action, expected],
+                                cwd=self.root, env=env, input=self.archive, capture_output=True, timeout=20)
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         return result.stdout
 
