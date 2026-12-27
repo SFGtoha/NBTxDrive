@@ -254,6 +254,10 @@ def display_reply(text):
     if not RU:
         return text
     translations = {
+        "ETCH_CLEAR 214": "ID плагина 214: конфликтов не найдено.",
+        "ETCH_UNKNOWN": "ID плагина 214: результат проверки неизвестен.",
+        "Plugin ID check failed. Installation stopped.": "Проверка ID плагина не пройдена. Установка остановлена.",
+        "Plugin ID changed. Installation stopped.": "ID плагина изменился. Установка остановлена.",
         "Installer busy. If interrupted, restart iDrive and retry.": "Установщик занят. Если работа прервалась, перезапустите iDrive и повторите.",
         "Plugin removed. Restart iDrive.": "Плагин удалён. Перезапустите iDrive.",
         "Switching is blocked. Installation is for diagnostics only.": "Переключение заблокировано. Установка только для диагностики.",

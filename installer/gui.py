@@ -332,6 +332,7 @@ class SSHSession:
                     r"|Already installed\. All seven files match\.|All seven files match this installer\."
                     r"|(?:MISSING|DIFF|PERMISSIONS): [\w.-]{1,80}|PLUGINS_[A-Z_]+|ABSENT|UNKNOWN"
                     r"|XDRIVE STATUS (?:Verified|Diagnostic only|Identification failed)"
+                    r"|ETCH_(?:CLEAR 214|UNKNOWN|CONFLICT 214 [A-Za-z0-9._-]{1,80})"
                     r"|(?:->|<-) \(\d+\):(?: [0-9A-F]{2}){1,16}|reset accepted \(51 01\), rebooting"
                     r"|reset refused: 7F 11 [0-9A-F]{2}|no reset sent \(-n\)|unexpected answer, \d+ bytes)", line):
                     self.record(line)
@@ -804,6 +805,7 @@ def set_stage(key):
 
 def clear_result(*_):
     snapshot.set("xDrive · —")
+    etch.set(tr("Plugin ID 214 · not checked", "ID плагина 214 · не проверен"))
     report_link.set("")
     installed.set("—")
     status.set(tr("Connect to check compatibility automatically.", "Подключитесь для автоматической проверки совместимости."))
@@ -955,6 +957,13 @@ def poll():
                 event.set()
             elif kind == "identification":
                 text = args[0]
+                conflicts = re.findall(r"^ETCH_CONFLICT 214 ([A-Za-z0-9._-]{1,80})$", text, re.MULTILINE)
+                if conflicts:
+                    etch.set(tr("Plugin ID 214 occupied: ", "ID плагина 214 занят: ") + ", ".join(dict.fromkeys(conflicts)))
+                elif "ETCH_UNKNOWN" in text.splitlines():
+                    etch.set(tr("Plugin ID 214 · check incomplete", "ID плагина 214 · проверка не завершена"))
+                elif "ETCH_CLEAR 214" in text.splitlines():
+                    etch.set(tr("Plugin ID 214 · no conflict found", "ID плагина 214 · конфликтов не найдено"))
                 match = re.search(r"^XDRIVE STATUS (Verified|Diagnostic only|Identification failed)$",
                                   text, re.MULTILINE)
                 if match:
@@ -1076,6 +1085,8 @@ if __name__ == "__main__":
     info.pack(fill="x", pady=(0, 10))
     ttk.Label(info, text=tr("Installed: ", "Установлено: "), style="Muted.TLabel").pack(side="left")
     ttk.Label(info, textvariable=installed, style="Card.TLabel").pack(side="left")
+    etch = tk.StringVar()
+    ttk.Label(results, textvariable=etch, style="Muted.TLabel", wraplength=620).pack(anchor="w")
     snapshot = tk.StringVar()
     ttk.Label(info, textvariable=snapshot, style="Muted.TLabel").pack(side="right")
     actions = ttk.Frame(results, style="Card.TFrame", relief="flat", borderwidth=0)

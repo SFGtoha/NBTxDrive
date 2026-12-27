@@ -16,7 +16,7 @@ import gui
 def git_bash():
     # A QNX or WSL bash on PATH cannot run these Windows transaction fixtures.
     if os.name != "nt":
-        return None
+        return shutil.which("bash")
     override = os.environ.get("NBT_GIT_BASH")
     if override:
         if not Path(override).is_file():
@@ -146,6 +146,35 @@ class Transaction(unittest.TestCase):
         self.invoke("update", 4)
         self.assertEqual(extra.read_bytes(), b"keep")
 
+
+    def test_foreign_etch_id_conflict_and_no_modification(self):
+        foreign=self.plugin.parent/"OtherApp"; foreign.mkdir()
+        manifest=foreign/"Other.manifest"
+        template='<plugin><config><dependencies><pluginAppConnector><type>Etch</type><id>{}</id></pluginAppConnector></dependencies></config></plugin>'
+        manifest.write_text(template.format(214),encoding="ascii")
+        self.assertIn(b"ETCH_CONFLICT 214 OtherApp", self.invoke("check"))
+        self.assertIn(b"Installation stopped", self.invoke("install",4))
+        self.assertFalse(self.plugin.exists())
+        self.assertEqual(manifest.read_text(),template.format(214))
+        manifest.write_text(template.format(215),encoding="ascii")
+        self.invoke("install"); self.assertTrue(self.plugin.exists())
+        manifest.write_text(template.format("0xD6"),encoding="ascii")
+        old=(self.plugin/"libNbtXDrive.so").read_bytes()
+        self.invoke("update",4); self.assertEqual((self.plugin/"libNbtXDrive.so").read_bytes(),old)
+
+    def test_etch_unknown_and_own_manifest(self):
+        self.invoke("install")
+        self.assertIn(b"ETCH_CLEAR 214",self.invoke("check"))
+        foreign=self.plugin.parent/"Foreign"; foreign.mkdir()
+        manifest=foreign/"Foreign.manifest"; manifest.write_text("<plugin><id>&#214;</id></plugin>")
+        self.assertIn(b"ETCH_UNKNOWN",self.invoke("check"))
+        self.invoke("update",4)
+        manifest.write_text("<plugin><pluginAppConnector><type>Etch</type></pluginAppConnector></plugin>")
+        self.invoke("update",4)
+        manifest.unlink(); own=self.plugin/"NbtXDrive.manifest"
+        own.write_text(own.read_text().replace("<name>NbtXDrive</name>","<name>Different</name>"))
+        self.assertIn(b"ETCH_CONFLICT 214 NbtXDrive",self.invoke("check"))
+        self.invoke("update",4)
 
     def test_missing_plugins_folder(self):
         self.plugin.parent.rmdir()

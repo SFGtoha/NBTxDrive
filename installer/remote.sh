@@ -16,6 +16,66 @@ plugins_error() {
     elif ! test -w "$root/Plugins"; then echo PLUGINS_READONLY
     fi
 }
+# Inspect the actual installed manifest set, not just a list of known apps.
+# Only this exact manifest is ours; other uses of the same ID are conflicts.
+# A bounded conservative scan recognises the ordinary NBT manifest format. If a
+# file/path is unreadable or ambiguous, do not claim the ID is free.
+scan_etch() {
+    scan_root=$root/Plugins
+    if test -L "$root" || ! test -d "$root" || ! test -r "$root" || ! test -x "$root"; then echo 'ETCH_UNKNOWN'; return 1; fi
+    if test -L "$scan_root"; then echo 'ETCH_UNKNOWN'; return 1; fi
+    if ! test -e "$scan_root"; then echo 'ETCH_CLEAR 214'; return 0; fi
+    if ! test -d "$scan_root" || ! test -r "$scan_root" || ! test -x "$scan_root"; then echo 'ETCH_UNKNOWN'; return 1; fi
+    if ! find "$scan_root" \( -name '*.manifest' -o -type l \) -print > "$tmp/manifests"; then echo 'ETCH_UNKNOWN'; return 1; fi
+    scan_count=0
+    scan_bad=0
+    while IFS= read -r manifest; do
+        scan_count=$((scan_count + 1))
+        if test "$scan_count" -gt 256; then echo 'ETCH_UNKNOWN'; return 1; fi
+        case "$manifest" in "$scan_root"/*) ;; *) echo 'ETCH_UNKNOWN'; return 1 ;; esac
+        if test -L "$manifest"; then
+            case "$manifest" in *.manifest) echo 'ETCH_UNKNOWN'; scan_bad=1 ;; *)
+                if test -d "$manifest" || ! test -e "$manifest"; then echo 'ETCH_UNKNOWN'; scan_bad=1; fi ;;
+            esac
+            continue
+        fi
+        if ! test -f "$manifest" || ! test -r "$manifest"; then echo 'ETCH_UNKNOWN'; scan_bad=1; continue; fi
+        if test "$manifest" = "$plugin/NbtXDrive.manifest" && "$compare" NbtXDrive.manifest "$manifest" >/dev/null 2>&1; then continue; fi
+        amount=$(wc -c < "$manifest") || { echo 'ETCH_UNKNOWN'; scan_bad=1; continue; }
+        if ! test "$amount" -gt 0 || ! test "$amount" -le 65536; then echo 'ETCH_UNKNOWN'; scan_bad=1; continue; fi
+        content=$(tr -d '[:space:]' < "$manifest") || { echo 'ETCH_UNKNOWN'; scan_bad=1; continue; }
+        # Do not interpret DTD/entity declarations, namespaces or unusual ID
+        # syntax as proof that an occupied identifier is free.
+        case "$content" in *'<!DOCTYPE'*|*'<!ENTITY'*|*'<plugin:'*|*'<id:'*) echo 'ETCH_UNKNOWN'; scan_bad=1; continue ;; esac
+        case "$content" in *'<plugin>'*'</plugin>'*) ;; *) echo 'ETCH_UNKNOWN'; scan_bad=1; continue ;; esac
+        if printf '%s\n' "$content" | grep -Eq '<id>(0*214|0[xX]0*[dD]6)</id>'; then
+            owner=${manifest#"$scan_root/"}; owner=${owner%%/*}
+            case "$owner" in ''|*[!A-Za-z0-9._-]*) owner=unknown ;; esac
+            printf 'ETCH_CONFLICT 214 %s\n' "$owner"; scan_bad=1; continue
+        fi
+        # Every ID element in the recognised manifest must be a plain number.
+        # POSIX sed strips the known forms; anything left is not safely parsed.
+        remainder=$(printf '%s\n' "$content" | sed -e 's/<id>[0-9][0-9]*<\/id>//g' -e 's/<id>0[xX][0-9A-Fa-f][0-9A-Fa-f]*<\/id>//g') || { echo 'ETCH_UNKNOWN'; scan_bad=1; continue; }
+        case "$remainder" in *'<id'*|*'</id>'*) echo 'ETCH_UNKNOWN'; scan_bad=1; continue ;; esac
+        connectors=$content
+        while :; do
+            case "$connectors" in *'<pluginAppConnector>'*) ;; *) break ;; esac
+            connectors=${connectors#*'<pluginAppConnector>'}
+            case "$connectors" in *'</pluginAppConnector>'*) ;; *) echo 'ETCH_UNKNOWN'; scan_bad=1; break ;; esac
+            connector=${connectors%%'</pluginAppConnector>'*}
+            connectors=${connectors#*'</pluginAppConnector>'}
+            case "$connector" in *'<type>Etch</type>'*)
+                case "$connector" in *'<id>'*'</id>'*)
+                    tail=${connector#*'</id>'}
+                    case "$tail" in *'<id>'*) echo 'ETCH_UNKNOWN'; scan_bad=1 ;; esac ;;
+                *) echo 'ETCH_UNKNOWN'; scan_bad=1 ;; esac ;;
+            esac
+        done
+        case "$connectors" in *'<pluginAppConnector'*|*'</pluginAppConnector>'*) echo 'ETCH_UNKNOWN'; scan_bad=1 ;; esac
+    done < "$tmp/manifests"
+    if test "$scan_bad" = 0; then echo 'ETCH_CLEAR 214'; return 0; fi
+    return 1
+}
 case "$1" in
 version)
     problem=$(plugins_error)
@@ -104,7 +164,15 @@ if test "$1" = verify; then
     echo 'Files differ from this installer. Check the versions.'
     exit 5
 fi
-case "$1" in install*|update*) echo 'STEP identify' ;; esac
+case "$1" in
+check) scan_etch || true ;;
+install*|update*)
+    scan_problem=$(plugins_error)
+    case "$scan_problem" in ''|PLUGINS_UNAVAILABLE)
+        if ! scan_etch; then echo 'Plugin ID check failed. Installation stopped.'; exit 4; fi ;;
+    *) echo 'ETCH_UNKNOWN' ;; esac
+    echo 'STEP identify' ;;
+esac
 result=0
 ./nbt_xdrive_check > "$tmp/check.txt" 2>&1 || result=$?
 grep -E '^XDRIVE (DSC|LMV|EGS|EME) [[:xdigit:]]{6}$' "$tmp/check.txt" || true
@@ -198,6 +266,9 @@ trap 'rm -rf "$stage" "$tmp"' EXIT
 cp -p $files "$stage/"
 echo "STEP verify"
 verify "$stage" || exit 5
+# Repeat immediately before modifying the installed plugin. Other installers
+# do not share this lock; no claim of a globally atomic cross-app reservation.
+if ! scan_etch; then echo 'Plugin ID changed. Installation stopped.'; exit 4; fi
 # Finish the short rename sequence even if the SSH session goes away.
 echo 'STEP commit'
 trap '' HUP INT TERM
