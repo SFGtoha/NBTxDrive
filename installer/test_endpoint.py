@@ -50,13 +50,21 @@ class Endpoint(unittest.TestCase):
             self.assertIsNone(s.last_endpoint()[1])
 
     def test_preflight(self):
-        for code in ("UNAVAILABLE","INVALID","DENIED","READONLY"):
+        for code in ("INVALID","DENIED","READONLY"):
             with patch.object(gui,"events",queue.Queue(),create=True), patch.object(gui.paramiko,"SSHClient"), \
                  patch.object(gui,"remote",return_value=(0,"PLUGINS_"+code)) as remote, patch.object(gui,"ask") as ask:
                 gui.work("install","test","secret")
                 remote.assert_called_once()
                 ask.assert_not_called()
                 self.assertIn(s.plugin_problem("PLUGINS_"+code),str(gui.events.queue))
+
+    def test_missing_plugins_starts_first_install(self):
+        with patch.object(gui, "events", queue.Queue(), create=True), patch.object(gui.paramiko, "SSHClient"), \
+             patch.object(gui, "remote", side_effect=[(0, "PLUGINS_UNAVAILABLE"), (0, "Installed")]) as remote, \
+             patch.object(gui, "ask") as ask:
+            gui.work("install", "test", "secret")
+            self.assertEqual([call.args[1] for call in remote.call_args_list], ["version", "install"])
+            ask.assert_not_called()
 
     def test_auto_waits_for_slow_banner(self):
         slow = Mock()

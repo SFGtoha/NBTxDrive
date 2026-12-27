@@ -7,7 +7,9 @@ previous=$root/NbtXDrive-installer-previous
 stage=$root/NbtXDrive-installer-stage
 tmp=/fs/ram3/nbt-xdrive-installer
 plugins_error() {
-    if ! test -x "$root"; then echo PLUGINS_DENIED
+    if test -L "$root"; then echo PLUGINS_INVALID
+    elif ! test -d "$root" || ! test -x "$root"; then echo PLUGINS_DENIED
+    elif test -L "$root/Plugins"; then echo PLUGINS_INVALID
     elif ! test -e "$root/Plugins"; then echo PLUGINS_UNAVAILABLE
     elif ! test -d "$root/Plugins"; then echo PLUGINS_INVALID
     elif ! test -r "$root/Plugins" || ! test -x "$root/Plugins"; then echo PLUGINS_DENIED
@@ -119,11 +121,23 @@ else
     exit 2
 fi
 case "$1" in install|install-confirmed|update|update-confirmed) ;; *) exit 0 ;; esac
-echo "STEP inspect"
-if test -n "$(plugins_error)"; then
+plugins_problem=$(plugins_error)
+if test "$plugins_problem" = PLUGINS_UNAVAILABLE; then
+    case "$1" in install|install-confirmed)
+        test -d "$root" && test -r "$root" && test -x "$root" && test -w "$root" || exit 5
+        for path in "$stage" "$previous" "$legacy_backup"; do
+            test -e "$path" || test -L "$path" || continue
+            echo 'Installer path conflict.'; exit 4
+        done
+        mkdir "$root/Plugins" || exit 5 ;;
+    esac
+    plugins_problem=$(plugins_error)
+fi
+if test -n "$plugins_problem"; then
     echo 'NBT Plugins folder unavailable. Installation did not start. Check the HMI plugin directory.'
     exit 5
 fi
+echo "STEP inspect"
 if test -L "$plugin" || test -L "$previous" || test -L "$stage"; then
     echo 'Unsafe plugin path. No replacement performed.'
     exit 4

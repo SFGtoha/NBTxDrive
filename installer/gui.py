@@ -480,15 +480,21 @@ def work(action, host, password, port=DEFAULT_SSH_PORT, session=None):
                     raise RuntimeError(f"version: {code}")
                 current = installed_version(text)
                 events.put(("installed", current))
-                problem = plugin_problem(text.strip())
+                version_reply = text.strip()
+                first_install = version_reply in ("ABSENT", "PLUGINS_UNAVAILABLE")
+                problem = plugin_problem(version_reply)
                 if problem:
-                    events.put(("log", problem))
-                    if action == "install":
+                    if action == "install" and first_install:
+                        events.put(("log", tr("Plugins folder missing. Checking whether it can be created.",
+                                              "Каталог Plugins отсутствует. Проверяем, можно ли его создать.")))
+                    else:
+                        events.put(("log", problem))
+                    if action == "install" and not first_install:
                         events.put(("log", tr("Installation did not start.", "Установка не началась.")))
                         return
                 elif action == "connection":
                     events.put(("log", tr("Plugins directory accessible.", "Каталог Plugins доступен.")))
-                if action == "install" and text.strip() != "ABSENT":
+                if action == "install" and not first_install:
                     if current.startswith("v") and version_key(current) > version_key(VERSION):
                         events.put(("log", tr("A newer version is installed. Downgrade blocked.",
                                                "Установлена более новая версия. Понижение заблокировано.")))

@@ -82,6 +82,14 @@ class Transaction(unittest.TestCase):
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         return result.stdout
 
+    def symlink(self, target, link):
+        env = os.environ.copy()
+        env["MSYS"] = "winsymlinks:sys"
+        result = subprocess.run([BASH, "--noprofile", "--norc", "-c", 'ln -s "$1" "$2"',
+                                 "ln", str(target), str(link)], env=env, capture_output=True, timeout=10)
+        if result.returncode:
+            self.skipTest(f"Git Bash symlinks unavailable: {result.stderr.decode(errors='replace')}")
+
     def test_install_update_repair(self):
         self.invoke("verify", 5)
         self.assertIn("ON", gui.drive_state(self.invoke("check").decode()))
@@ -142,7 +150,67 @@ class Transaction(unittest.TestCase):
     def test_missing_plugins_folder(self):
         self.plugin.parent.rmdir()
         self.assertIn(b"PLUGINS_UNAVAILABLE", self.invoke("version"))
-        self.assertIn(b"Plugins folder unavailable", self.invoke("install",5))
+        self.assertFalse(self.plugin.parent.exists())
+        self.invoke("install")
+        self.assertTrue(self.plugin.is_dir())
+        self.invoke("verify")
+
+    def test_missing_plugins_read_only_update_and_uninstall(self):
+        self.plugin.parent.rmdir()
+        self.assertIn(b"PLUGINS_UNAVAILABLE", self.invoke("version"))
+        self.invoke("update", 5)
+        self.assertFalse(self.plugin.parent.exists())
+        self.invoke("uninstall")
+        self.assertFalse(self.plugin.parent.exists())
+
+    def test_missing_plugins_confirmation(self):
+        self.plugin.parent.rmdir()
+        self.invoke("install", 3, "Diagnostic only")
+        self.assertFalse(self.plugin.parent.exists())
+        self.invoke("install-confirmed", status="Diagnostic only")
+        self.assertTrue(self.plugin.is_dir())
+
+    def test_invalid_plugins_path_and_root(self):
+        self.plugin.parent.rmdir()
+        self.plugin.parent.write_text("keep", encoding="ascii")
+        self.assertIn(b"PLUGINS_INVALID", self.invoke("version"))
+        self.invoke("install", 5)
+        self.assertEqual(self.plugin.parent.read_text("ascii"), "keep")
+
+        self.plugin.parent.unlink()
+        self.script = self.script.replace('root="$PWD"', 'root="$PWD/missing-root"')
+        self.script = self.script.replace('tmp=$root/nbt-xdrive-installer', 'tmp="$PWD/nbt-xdrive-installer"')
+        self.assertIn(b"PLUGINS_DENIED", self.invoke("version"))
+        self.invoke("install", 5)
+        self.assertFalse((self.root / "missing-root").exists())
+
+    def test_missing_plugins_path_conflicts(self):
+        self.plugin.parent.rmdir()
+        for name in ("NbtXDrive-installer-stage", "NbtXDrive-installer-previous",
+                     "NbtXDrive-installer-backup"):
+            conflict = self.root / name
+            conflict.write_bytes(b"keep")
+            self.invoke("install", 4)
+            self.assertFalse(self.plugin.parent.exists())
+            self.assertEqual(conflict.read_bytes(), b"keep")
+            conflict.unlink()
+
+    def test_symlink_plugins_folder(self):
+        self.plugin.parent.rmdir()
+        self.symlink(self.root / "missing-target", self.plugin.parent)
+        self.assertIn(b"PLUGINS_INVALID", self.invoke("version"))
+        self.invoke("install", 5)
+        self.plugin.parent.unlink()
+
+    def test_symlink_payload_file(self):
+        self.invoke("install")
+        outside = self.root / "outside"
+        outside.write_bytes(b"keep")
+        payload = self.plugin / "NbtXDrive.manifest"
+        payload.unlink()
+        self.symlink(outside, payload)
+        self.invoke("update", 4)
+        self.assertEqual(outside.read_bytes(), b"keep")
 
     def test_history_export(self):
         for suffix in ["", ".failed"]+[f".{i}" for i in range(1,10)]:
