@@ -17,6 +17,7 @@ static bool answered, waiting, linkUp, linkLost;
 static bool everAttached, registrySeen, linkInvalid, discoveryNoAttach, supervisedTrace;
 static unsigned selectedTunnel;
 static pid_t supervisingParent;
+static long long supervisingDeadline;
 static bool lastSilent; // an unanswered request while transport stayed up, not a send/link/ECU error
 static std::vector<uint8_t> expected, result;
 static long long startedMs;
@@ -25,6 +26,12 @@ static long long millis() {
     struct timespec t;
     if (clock_gettime(CLOCK_MONOTONIC, &t)) return -1;
     return t.tv_sec * 1000LL + t.tv_nsec / 1000000;
+}
+
+static long long remainingWorkerMs() {
+    if(!supervisingDeadline) return 60000;
+    const long long now=millis();
+    return now<0?0:supervisingDeadline-now;
 }
 
 static void __attribute__((noreturn)) finish(int code) {

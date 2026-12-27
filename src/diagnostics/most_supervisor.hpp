@@ -24,6 +24,7 @@ static int runMostChild(MostWorker worker,bool argument,unsigned minor,long long
         if(setenv("NBT_MOST_MINOR",minor==4?"4":"3",1)) _exit(15);
         supervisedTrace=true;
         supervisingParent=parent;
+        supervisingDeadline=deadline;
         _exit(worker(argument));
     }
     int status=0;

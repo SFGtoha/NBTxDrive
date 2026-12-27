@@ -154,6 +154,18 @@ SNAPSHOT LMV 400B actuator: 7F 22 31
         self.assertEqual(analyze("TRACE worker=v0.2.3 operation=check\nTRACE menu=v0.2.3 result=check")
                          ["attempts"], [])
 
+    def test_fallback_and_delayed_divergence_are_one_attempt(self):
+        trace = ACCEPTED_OFF.replace("PROBE before:", "TRACE transport attempt=4.4\nTRACE discovery_ms=8000 result=no_attach wait_rc=110\nTRACE transport requested=4.4 rc=10\nTRACE transport fallback=4.3 reason=no_attach\nTRACE transport attempt=4.3\nXDRIVE MOST_REQUESTED 4.3\nPROBE before:")
+        trace = trace.replace("XDRIVE DSC_LMV_FUNCTION 00", "TRACE settlement sample=1 elapsed_ms=1100 DSC=0 LMV=40 match=1\nTRACE settlement_raw sample=1 did=4003 bytes=4 raw=62400300 truncated=0\nTRACE settlement sample=2 elapsed_ms=3100 DSC=1 LMV=32 match=0\nXDRIVE DSC_LMV_FUNCTION 01")
+        trace = trace.replace("XDRIVE QUALIFIER 28", "XDRIVE QUALIFIER 20").replace("XDRIVE ACTION accepted", "XDRIVE ACTION unconfirmed")
+        record, = analyze(log("switch.log",trace))["attempts"]
+        self.assertEqual(record["most_requested"],"4.3")
+        self.assertEqual(record["command"]["state"],"acknowledged")
+        self.assertEqual(record["settling_state"],"observed_divergence")
+        self.assertEqual(record["readback"]["state"],"differs_from_target")
+        self.assertEqual(record["physical_state"],"unknown")
+        self.assertEqual(record["settling_raw"][0]["raw"],"62400300")
+
     def test_cli_json_utf16_and_unknown_input(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "PRIVATE.txt"

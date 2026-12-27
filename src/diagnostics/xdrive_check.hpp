@@ -104,6 +104,7 @@ int check(bool snapshot) {
         if (snapshot) printRaw("DDE F150",identity);
         if (identity.size()>=6 && identity[0]==0x62 && identity[1]==0xF1 && identity[2]==0x50)
             ddeId=softwareId(identity,3);
+        if(ddeId) printf("XDRIVE DDE %06X\n",ddeId);
         neutral=readValue(most,target,0x12,0x22,0x402E);
         neutralAt=millis();
         printRaw("DDE 402E",neutral);

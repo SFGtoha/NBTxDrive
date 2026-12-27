@@ -16,7 +16,7 @@ SNAPSHOT = "live diagnostic snapshot (read only)"
 SESSION = "installer session"
 OPS = {"ON", "OFF", "check", "snapshot"}
 ACTIONS = {"accepted", "unconfirmed", "no-ack", "blocked", "unsupported"}
-MOST_RESULTS = {"ok", "reply", "send_failed", "timeout", "link_lost", "wait_error", "tunnel_negative", "ecu_negative"}
+MOST_RESULTS = {"ok", "reply", "send_failed", "timeout", "link_lost", "wait_error", "tunnel_negative", "ecu_negative", "no_attach", "link_invalid"}
 SSH_STAGES = {"tcp", "banner", "connect", "transport", "handshake", "auth", "remote", "reconnect"}
 SSH_RESULTS = {
     "ok", "not_ssh", "probe_timeout", "TimeoutError", "ConnectionRefusedError",
@@ -34,6 +34,8 @@ RAW_FIELDS = {
     "RPM PID 0C": ("41 0C", 4, 4),
     "speed PID 0D": ("41 0D", 3, 3),
     "EGS DA27 selector": ("62 DA 27", 9, 9),
+    "DDE F150": ("62 F1 50", 6, None),
+    "DDE 402E": ("62 40 2E", 12, 12),
     "EME 3A F150": ("62 F1 50", 6, None),
     "EME DE00": ("62 DE 00", 28, 28),
     "LMV 4003 actual torque": ("62 40 03", 4, None),
@@ -108,7 +110,7 @@ def version_header(rows):
 
 def xdrive_fields(rows):
     values = {}
-    pattern = r"XDRIVE (DSC|LMV|EGS|EME|DSC_LMV_FUNCTION|QUALIFIER) ([0-9a-fA-F]+|unavailable)"
+    pattern = r"XDRIVE (DSC|LMV|EGS|EME|DDE|DSC_LMV_FUNCTION|QUALIFIER) ([0-9a-fA-F]+|unavailable)"
     for _, line in rows:
         match = re.fullmatch(pattern, line)
         if match:
@@ -158,7 +160,7 @@ def attempt(name, rows):
         "source": name, "line": rows[0][0], "worker": None, "target": None,
         "started_utc": None, "monotonic_ms": None, "preconditions": {}, "menu": {},
         "worker_result": None, "worker_rc": None, "worker_elapsed_ms": None,
-        "most": [], "readback_steps": [],
+        "most": [], "readback_steps": [], "transport": [], "settling": [], "settling_raw": [],
         "command": {"state": "unknown", "evidence": None},
         "readback": {"state": "unknown", "pair": None, "evidence": None},
         "physical_state": "unknown", "archived_failure": name == "switch.log.failed",
@@ -186,6 +188,36 @@ def attempt(name, rows):
                 "line": line_no, "attempt": number(f.get("readback"), 1), "dsc": dsc, "lmv": lmv,
                 "worker_match": number(f.get("match"), 0, 1),
             })
+        elif line.startswith("TRACE transport "):
+            record = {"line": line_no}
+            for key in ("attempt", "requested", "fallback"):
+                if f.get(key) in {"4.3", "4.4"}:
+                    record[key] = f[key]
+            if f.get("reason") == "no_attach":
+                record["reason"] = "no_attach"
+            if f.get("result") in {"watchdog_timeout", "interrupted", "invalid_override"}:
+                record["result"] = f["result"]
+            if "rc" in f:
+                record["rc"] = number(f["rc"], 0, 255)
+            if len(record)>1:
+                result["transport"].append(record)
+        elif line.startswith("XDRIVE MOST_REQUESTED "):
+            minor=line.removeprefix("XDRIVE MOST_REQUESTED ")
+            if minor in {"4.3", "4.4"}:
+                result["most_requested"] = minor
+        elif line.startswith("TRACE settlement "):
+            dsc,lmv=decimal_byte(f.get("DSC")),decimal_byte(f.get("LMV"))
+            result["settling"].append({"line":line_no,"sample":number(f.get("sample"),1,3),
+              "elapsed_ms":number(f.get("elapsed_ms"),0,10000),"pair":pair_text(dsc,lmv),
+              "worker_match":number(f.get("match"),0,1)})
+        elif line.startswith("TRACE settlement_raw "):
+            raw=f.get("raw"); did=hexfield(f.get("did"),4)
+            if did in {"4002","4003","4004","400B"} and (raw=="unavailable" or re.fullmatch(r"(?:[0-9A-Fa-f]{2}){1,64}",raw or "")):
+                result["settling_raw"].append({"line":line_no,"sample":number(f.get("sample"),1,3),
+                    "did":did,"raw":None if raw=="unavailable" else raw.upper(),"bytes":number(f.get("bytes"),0,65535),
+                    "truncated":number(f.get("truncated"),0,1)})
+        elif line.startswith("TRACE MT "):
+            result["manual_conditions"] = {key:number(f.get(key),0,1) for key in ("cds","valid","neutral","learned","clutch","engine")}
         elif line.startswith("TRACE menu="):
             menu_result = f.get("result")
             result["menu"] = {"version": version(f.get("menu")), "elapsed_ms": number(f.get("total_ms")),
@@ -214,7 +246,7 @@ def finish_attempt(result, actions, values):
               if (e.get("ecu"), e.get("service"), e.get("id")) == ("29", "2E", "DBE1")]
     action = next(iter(actions)) if len(actions) == 1 else None
     result["worker_result"] = action
-    result["ecu_ids"] = {key: values[key] for key in ("DSC", "LMV", "EGS", "EME") if key in values}
+    result["ecu_ids"] = {key: values[key] for key in ("DSC", "LMV", "EGS", "EME", "DDE") if key in values}
     reported = {"accepted": "acknowledged", "unconfirmed": "acknowledged", "no-ack": "no_ack",
                 "blocked": "not_sent", "unsupported": "not_sent"}.get(action)
     if len(writes) == 1:
@@ -241,6 +273,21 @@ def finish_attempt(result, actions, values):
                 or (state != "unknown" and last["worker_match"] != int(state == "matches_target"))):
             state = "unknown"
         pair = logged_pair
+    observed=[]
+    for sample in result["settling"]:
+        measured=expectation(result["target"],sample["pair"])
+        if measured!="unknown" and sample["worker_match"]==int(measured=="matches_target"):
+            observed.append((sample,measured))
+    if result["settling"]:
+        outcomes={value for _,value in observed}
+        result["settling_state"]=("observed_divergence" if "differs_from_target" in outcomes else
+            "observed_matching" if outcomes else "incomplete")
+        if observed:
+            final, state=observed[-1]
+            pair=final["pair"]; origin="settling_trace"
+            reported_pair=pair_text(values.get("DSC_LMV_FUNCTION"),values.get("QUALIFIER"))
+            if reported_pair is not None and reported_pair!=pair:
+                state="unknown"
     if reported == "not_sent":
         state = "unknown"
     result["readback"] = {"state": state, "pair": pair, "evidence": origin if pair else None}
@@ -310,6 +357,12 @@ def snapshot(rows):
                         value = f"{data[3]:02X}" if data[3] != 0xFF else None
                     elif label == "LMV 4002":
                         value = f"{data[5]:02X}" if data[5] != 0xFF else None
+                    elif label == "DDE 402E":
+                        current=int.from_bytes(data[3:5],"big"); learned=int.from_bytes(data[5:7],"big")
+                        if current<=10000 and learned<=10000 and all(b<=1 for b in data[7:12]):
+                            value={"current_duty_percent":current/100,"learned_duty_percent":learned/100,
+                                   **dict(zip(("neutral","learned","clutch","engine","learning_window"),data[7:12]))}
+                        else: state="invalid"
                     elif label.endswith(" DTC"):
                         if (len(data) - 3) % 4:
                             state = "invalid"
@@ -433,6 +486,10 @@ def print_report(index, report):
               f"target={entry['target'] or 'unknown'} command={entry['command']['state']} "
               f"readback={entry['readback']['pair'] or 'unknown'} ({entry['readback']['state']}) "
               f"worker={entry['worker_result'] or 'unknown'} physical=unknown")
+        if entry.get("settling_state"):
+            print(f"    Delayed readback: {entry['settling_state']}; physical=unknown")
+        if entry.get("most_requested"):
+            print(f"    MOST requested version {entry['most_requested']}")
         for event in entry["most"]:
             if event["result"] not in {"ok", "reply"} or event.get("pending"):
                 where = "/".join(event[key] for key in ("ecu", "service", "id")) if "ecu" in event else event["stage"]
