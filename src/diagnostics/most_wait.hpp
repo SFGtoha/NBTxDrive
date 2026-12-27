@@ -1,5 +1,6 @@
 #ifndef NBT_MOST_WAIT_HPP
 #define NBT_MOST_WAIT_HPP
+#include "../native_version.hpp"
 #include <pthread.h>
 #include <time.h>
 #include <errno.h>
@@ -44,7 +45,7 @@ static void __attribute__((noreturn)) finish(int code) {
 
 static void beginTrace(const char* operation) {
     startedMs = millis();
-    if(!supervisedTrace) printf("TRACE worker=v0.2.3 operation=%s monotonic_ms=%lld epoch_s=%lld\n", operation, startedMs, (long long)time(NULL));
+    if(!supervisedTrace) printf("TRACE worker=" NBTXDRIVE_VERSION " operation=%s monotonic_ms=%lld epoch_s=%lld\n", operation, startedMs, (long long)time(NULL));
     fflush(stdout);
     pthread_condattr_t attr;
     if (startedMs < 0 || pthread_condattr_init(&attr) ||

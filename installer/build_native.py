@@ -1,11 +1,16 @@
 """Local QNX 6.5 build. Pass a directory with the two matching NBT framework libraries."""
 from pathlib import Path
-import subprocess,sys,io,zipfile,os
+import subprocess,sys,io,zipfile,os,re,hashlib
 root=Path(__file__).resolve().parents[1]
 os.chdir(root)
 out=Path('installer/build-native')
 out.mkdir(exist_ok=True)
-q=['qcc','-V4.4.2,gcc_ntox86','-lang-c++','-Os','-Wall','-Wextra','-s']
+version=Path('installer/version.txt').read_text(encoding='ascii').strip()
+if not re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+(?:-beta(?:[.][0-9]+)?)?",version):
+    raise SystemExit("Invalid installer/version.txt")
+version_header=out/'build_version.hpp'
+version_header.write_text(f'#define NBTXDRIVE_VERSION "{version}"\n',encoding='ascii')
+q=['qcc','-V4.4.2,gcc_ntox86','-lang-c++','-Os','-Wall','-Wextra','-s','-include',str(version_header)]
 for tool in ['nbt_xdrive_check','nbt_xdrive_switch']:
     subprocess.run(q+['-Isrc/diagnostics/ref','src/diagnostics/'+tool+'.cpp',
         'src/diagnostics/ref/most/client.cpp','src/diagnostics/ref/dsi_client.cpp','-o',str(out/tool)],check=True)
@@ -25,7 +30,7 @@ def resource(name,data):
     ru=name=="ru.txt"
     text=data.decode('utf8')
     lines={int(k):v for k,v in (line.split("=",1) for line in text.splitlines() if "=" in line)}
-    lines[16]="NBTxDrive "+Path("installer/version.txt").read_text().strip()
+    lines[16]="NBTxDrive "+version
     lines[5]="Мотор работает, 0 км/ч" if ru else "Engine on, 0 km/h"
     lines[9]="Статус недоступен" if ru else "Status unavailable"
     lines[28]="Статус: Переключение…" if ru else "Status: Switching..."
@@ -66,7 +71,9 @@ def member(name,data):
     if name in ('nbt_xdrive_check','nbt_xdrive_switch','libNbtXDrive.so'):
         return (out/name).read_bytes()
     if name=='NbtXDrive.xml':
-        return Path('src/idrive/NbtXDrive.xml').read_bytes()
+        return re.sub(rb'NBTxDrive v[0-9]+[.][0-9]+[.][0-9]+(?:-beta(?:[.][0-9]+)?)?', ('NBTxDrive '+version).encode('ascii'),Path('src/idrive/NbtXDrive.xml').read_bytes())
+    if name=='NbtXDrive.manifest':
+        return Path('src/idrive/NbtXDrive.manifest').read_bytes()
     if name=='NbtXDrive_ALL_Texts.zip':
         return repack(data,resource)
     return data
@@ -75,4 +82,14 @@ payload=Path('installer/payload.zip')
 data=repack(payload.read_bytes(),member)
 with zipfile.ZipFile(io.BytesIO(data)) as z:
     assert z.testzip() is None
-payload.write_bytes(data)
+with zipfile.ZipFile(io.BytesIO(data)) as z:
+    for name in ('nbt_xdrive_check','nbt_xdrive_switch','libNbtXDrive.so'):
+        blob=z.read('NbtXDrive/'+name)
+        if blob[:5]!=b'\x7fELF\x01' or blob[18:20]!=b'\x03\x00' or version.encode('ascii') not in blob:
+            raise SystemExit(f'Invalid native payload member: {name}')
+    if ('NBTxDrive '+version).encode('ascii') not in z.read('NbtXDrive/NbtXDrive.xml'):
+        raise SystemExit('Payload descriptor version mismatch')
+new=payload.with_suffix('.zip.new')
+new.write_bytes(data)
+os.replace(new,payload)
+print('Native payload',version,hashlib.sha256(data).hexdigest())

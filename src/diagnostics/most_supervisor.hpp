@@ -49,7 +49,7 @@ static int runMostChild(MostWorker worker,bool argument,unsigned minor,long long
 static int superviseMost(const char* operation,MostWorker worker,bool argument,unsigned budgetMs) {
     const long long start=millis();
     if(start<0) return 15;
-    printf("TRACE worker=v0.2.3 operation=%s monotonic_ms=%lld epoch_s=%lld\n",operation,start,(long long)time(NULL));
+    printf("TRACE worker=" NBTXDRIVE_VERSION " operation=%s monotonic_ms=%lld epoch_s=%lld\n",operation,start,(long long)time(NULL));
     fflush(stdout);
     signal(SIGCHLD,SIG_DFL);
     signal(SIGINT,&supervisorSignal); signal(SIGTERM,&supervisorSignal); signal(SIGHUP,&supervisorSignal);
