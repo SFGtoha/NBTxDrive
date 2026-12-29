@@ -40,15 +40,19 @@ id_number() {
         test "$number" -le 999999 || return 1
         digits=$rest
     done
-    printf '%s\n' "$number"
+    echo "$number"
+}
+# Some NBT images ship without wc. The existing find supports byte sizes.
+manifest_size_valid() {
+    sized_manifest=$(find "$1" -prune -type f -size +0c -size -65537c -print) || return 1
+    test "$sized_manifest" = "$1"
 }
 # Accept only positive identification by comparing a canonical copy of the
 # manifest (with its one decimal ID normalised) to the shipped template.
 known_own_id() {
     own_path=$1
     test ! -L "$own_path" && test -f "$own_path" && test -r "$own_path" || return 1
-    own_size=$(wc -c < "$own_path") || return 1
-    test "$own_size" -gt 0 && test "$own_size" -le 65536 || return 1
+    manifest_size_valid "$own_path" || return 1
     own_text=$(tr -d '[:space:]' < "$own_path") || return 1
     case "$own_text" in *'<id>'*'</id>'*) ;; *) return 1 ;; esac
     own_value=${own_text#*'<id>'}; own_value=${own_value%%'</id>'*}
@@ -58,7 +62,7 @@ known_own_id() {
     tr -d '\r' < "$own_path" > "$tmp/own-lf.manifest" || return 1
     sed -e 's/<id>[0-9][0-9]*<\/id>/<id>214<\/id>/' "$tmp/own-lf.manifest" > "$tmp/own-canonical.manifest" || return 1
     "$compare" "$tmp/canonical.manifest" "$tmp/own-canonical.manifest" >/dev/null 2>&1 || return 1
-    printf '%s\n' "$own_number"
+    echo "$own_number"
 }
 write_own_id() {
     # Work on the temporarily extracted copy only, never the existing plugin.
@@ -89,9 +93,11 @@ scan_manifest_root() {
             previous_id=$(known_own_id "$manifest") || return 1
             continue
         fi
-        amount=$(wc -c < "$manifest") || return 1
-        test "$amount" -gt 0 && test "$amount" -le 65536 || return 1
-        content=$(tr -d '[:space:]' < "$manifest") || return 1
+        manifest_size_valid "$manifest" || return 1
+        # Keep scratch files under the installer RAM directory, even on NBTs without /tmp.
+        tr -d '[:space:]' < "$manifest" > "$tmp/etch-content" || return 1
+        echo >> "$tmp/etch-content" || return 1
+        content=$(cat "$tmp/etch-content") || return 1
         case "$content" in *'<!DOCTYPE'*|*'<!ENTITY'*|*'<plugin:'*|*'<id:'*) return 1 ;; esac
         case "$content" in *'<plugin>'*'</plugin>'*) ;; *) return 1 ;; esac
         owner=${manifest#"$scan_root/"}; owner=${owner%%/*}
@@ -100,7 +106,7 @@ scan_manifest_root() {
         # First record every plain ID conservatively, including nonstandard
         # manifests with an ID outside a connector. This may reserve extra IDs,
         # but cannot silently assign an occupied ID in the recognised format.
-        remainder=$(printf '%s\n' "$content" | sed -e 's/<id>[0-9][0-9]*<\/id>//g' -e 's/<id>0[xX][0-9A-Fa-f][0-9A-Fa-f]*<\/id>//g') || return 1
+        remainder=$(sed -e 's/<id>[0-9][0-9]*<\/id>//g' -e 's/<id>0[xX][0-9A-Fa-f][0-9A-Fa-f]*<\/id>//g' "$tmp/etch-content") || return 1
         case "$remainder" in *'<id'*|*'</id>'*) return 1 ;; esac
         ids=$content
         while :; do
@@ -110,7 +116,7 @@ scan_manifest_root() {
             raw_id=${ids%%'</id>'*}
             ids=${ids#*'</id>'}
             parsed=$(id_number "$raw_id") || return 1
-            printf '%s %s\n' "$parsed" "$owner" >> "$tmp/etch-occupied" || return 1
+            echo "$parsed $owner" >> "$tmp/etch-occupied" || return 1
         done
         case "$ids" in *'<id'*|*'</id>'*) return 1 ;; esac
         # A connector with a missing ID is not a trustworthy inventory.
@@ -149,7 +155,7 @@ scan_etch() {
     # Report conflicts for the default and our current ID, not arbitrary IDs.
     while IFS=' ' read -r occupied owner; do
         if test "$occupied" = 214 || { test -n "$previous_id" && test "$occupied" = "$previous_id"; }; then
-            printf 'ETCH_CONFLICT %s %s\n' "$occupied" "$owner"
+            echo "ETCH_CONFLICT $occupied $owner"
         fi
     done < "$tmp/etch-occupied"
     if test -n "$previous_id" && id_free "$previous_id"; then selected_id=$previous_id
@@ -162,7 +168,7 @@ scan_etch() {
         done
     fi
     if test -z "$selected_id"; then echo 'ETCH_UNKNOWN'; return 1; fi
-    printf 'ETCH_SELECTED %s\n' "$selected_id"
+    echo "ETCH_SELECTED $selected_id"
     if test "$selected_id" = 214; then echo 'ETCH_CLEAR 214'; fi
     return 0
 }
@@ -257,7 +263,7 @@ if test "$1" = verify; then
     "$compare" NbtXDrive.xml NbtXDrive.xml || exit 7
     own=$(known_own_id "$plugin/NbtXDrive.manifest") || { echo 'ETCH_UNKNOWN'; exit 5; }
     write_own_id "$own" || exit 5
-    printf 'ETCH_SELECTED %s\n' "$own"
+    echo "ETCH_SELECTED $own"
     if verify "$plugin"; then echo 'All seven files match this installer.'; exit 0; fi
     echo 'Files differ from this installer. Check the versions.'
     exit 5

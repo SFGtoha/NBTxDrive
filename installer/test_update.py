@@ -166,6 +166,23 @@ class Transaction(unittest.TestCase):
         self.assertEqual(manifest.read_text(),template.format(600))
         self.invoke("verify")
 
+    def test_etch_manifest_scan_without_wc_or_printf(self):
+        self.script = 'wc() { return 127; }\nprintf() { return 127; }\n' + self.script
+        foreign = self.plugin.parent / "Other App"
+        foreign.mkdir()
+        manifest = foreign / "Other.manifest"
+        contents = b"<plugin><id>214</id></plugin>"
+        for size in (0, 65537):
+            manifest.write_bytes(contents.ljust(size) if size else b"")
+            self.assertIn(b"ETCH_UNKNOWN", self.invoke("install", 4))
+            self.assertFalse(self.plugin.exists())
+
+        manifest.write_bytes(contents.ljust(65536))
+        self.assertIn(b"ETCH_SELECTED 600", self.invoke("check"))
+        self.invoke("install")
+        self.invoke("verify")
+        self.assertEqual(manifest.read_bytes(), contents.ljust(65536))
+
     def test_etch_unknown_and_own_manifest(self):
         self.invoke("install")
         self.assertIn(b"ETCH_CLEAR 214",self.invoke("check"))

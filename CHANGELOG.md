@@ -1,5 +1,21 @@
 # Changelog / История изменений
 
+## v0.3.1 — 2026-12-29
+
+### Русский
+
+- Установщик Windows на Qt с разделами «Установка», «Диагностика» и «Настройки». В настройках можно изменить имя пользователя SSH и вручную указать порт. Пустое поле оставляет режим «Авто».
+- Логи NBT и локальный журнал установщика сохраняются отдельно. После записи и проверки файлов установщик предлагает перезапустить NBT. Если файлы уже совпадают, он сообщает об этом.
+- Исправлена проверка Etch ID на NBT без `wc`, `printf` или временного каталога `/tmp` (#12). При неполной проверке установка останавливается.
+- Исправление Etch ID также входит в сборки macOS с прежним интерфейсом.
+
+### English
+
+- Windows installer rebuilt with Qt and dedicated Installation, Diagnostics and Settings pages. Settings supports a custom SSH username and port. Leave the port blank for Auto.
+- Export NBT logs and the local installer journal separately. The installer offers to restart NBT after writing and verifying the files. If the files already match, the installer reports that result.
+- Fixed Etch ID checks on NBT units without `wc`, `printf` or `/tmp` (#12). Installation stops if the ID scan is incomplete.
+- The macOS installers include the same Etch ID fix and retain their existing interface.
+
 ## v0.3.0 — 2026-12-28
 
 ### English

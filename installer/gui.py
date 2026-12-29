@@ -87,6 +87,19 @@ def report_url(output):
     return "https://github.com/SFGtoha/NBTxDrive/issues/new?" + urlencode(fields)
 
 
+def compatibility_result(text):
+    match = re.search(r"^XDRIVE STATUS (Verified|Manual|Manual candidate|Diagnostic only|Identification failed)$",
+                      text, re.MULTILINE)
+    if not match:
+        return ""
+    result = match[1]
+    return tr(result, {"Verified": "Совместимость подтверждена",
+                       "Manual": "МКПП (по документации)",
+                       "Manual candidate": "МКПП: требуется подтверждение CDS",
+                       "Diagnostic only": "Только диагностика",
+                       "Identification failed": "Блоки не определены"}[result])
+
+
 def request_compatibility():
     if not webbrowser.open_new_tab(report_link.get()):
         messagebox.showerror(tr("Request compatibility", "Запрос совместимости"), tr("Could not open the browser.", "Не удалось открыть браузер."), parent=window)
@@ -146,6 +159,7 @@ STEPS = {
     "commit": (90, tr("Installing and verifying", "Установка и итоговая проверка")),
     "cancel": (0, tr("Cancelled", "Отменено")),
     "complete": (100, tr("Files verified", "Файлы проверены")),
+    "unchanged": (100, tr("Already installed. Files match.", "Уже установлено. Файлы совпадают.")),
 }
 
 
@@ -296,7 +310,8 @@ def finish_installer_update(path, error):
 
 
 class SSHSession:
-    def __init__(self):
+    def __init__(self, username="root"):
+        self.username = username
         self.resources = ExitStack()
         self.history = deque(maxlen=400)
         self.destination = None
@@ -397,7 +412,7 @@ class SSHSession:
                 if peer is not None:
                     sock = open_peer(peer, time_limit(4, deadline))
                     stack.callback(sock.close)
-                client.connect(host, port=port, sock=sock, username="root", password=password, look_for_keys=False,
+                client.connect(host, port=port, sock=sock, username=self.username, password=password, look_for_keys=False,
                                allow_agent=False, timeout=time_limit(4 if fixed_port else 10, deadline),
                                banner_timeout=SSH_LOGIN_TIMEOUT, auth_timeout=SSH_LOGIN_TIMEOUT,
                                transport_factory=transport)
@@ -603,7 +618,8 @@ def work(action, host, password, port=DEFAULT_SSH_PORT, session=None):
             if code or not text:
                 events.put(("log", tr("NBT exit code: ", "Код завершения NBT: ") + str(code)))
             if code == 0 and action == "install":
-                events.put(("progress", "complete"))
+                unchanged = "Already installed. All seven files match." in text.splitlines()
+                events.put(("progress", "unchanged" if unchanged else "complete"))
             if code == 0 and action in ("install", "uninstall"):
                 events.put(("installed", VERSION if action == "install" else installed_version("ABSENT")))
                 changed = ("Installation verified. Restart iDrive." if action == "install"
@@ -780,15 +796,33 @@ def refresh_controls():
     port = session.connected_port()
     states = controls_state(bool(port), busy, bool(session.history), bool(report_link.get()))
     for key, widget in action_buttons.items():
-        widget.configure(state="normal" if states[key] else "disabled")
-    for key, index in advanced_indices.items():
-        advanced_menu.entryconfigure(index, state="normal" if states[key] else "disabled")
+        state = "normal" if states[key] else "disabled"
+        if str(widget.cget("state")) != state:
+            widget.configure(state=state)
     connection.configure(text=tr("Disconnect", "Отключиться") if port else tr("Connect", "Подключиться"))
     update_button.configure(state="normal" if not busy and not checking_update else "disabled")
     release_button.configure(state="normal" if not busy and update_candidate is not None else "disabled")
     ssh_unlock_button.configure(state="normal" if states["ssh-access"] else "disabled")
     if port:
         ssh_unlock_button.grid_remove()
+
+
+def toggle_advanced():
+    if advanced_panel.winfo_manager():
+        advanced_panel.pack_forget()
+    else:
+        advanced_panel.pack(after=actions, anchor="e", pady=(6, 0))
+
+
+def run_advanced(action):
+    advanced.focus_set()
+    advanced_panel.pack_forget()
+    if action == "report":
+        request_compatibility()
+    elif action == "ssh-access":
+        start_ssh_access()
+    else:
+        start(action)
 
 
 def refresh_link():
@@ -980,14 +1014,9 @@ def poll():
                     etch.set(tr("Plugin ID occupied: ", "ID плагина занят: ") + ", ".join(dict.fromkeys(conflicts)))
                 elif "ETCH_CLEAR 214" in text.splitlines():
                     etch.set(tr("Plugin ID 214 · no conflict found", "ID плагина 214 · конфликтов не найдено"))
-                match = re.search(r"^XDRIVE STATUS (Verified|Manual|Manual candidate|Diagnostic only|Identification failed)$",
-                                  text, re.MULTILINE)
-                if match:
-                    status.set(tr(match[1], {"Verified": "Совместимость подтверждена",
-                                             "Manual": "МКПП (по документации)",
-                                             "Manual candidate": "МКПП: требуется подтверждение CDS",
-                                             "Diagnostic only": "Только диагностика",
-                                             "Identification failed": "Блоки не определены"}[match[1]]) + " · " + gearbox_label(text))
+                result = compatibility_result(text)
+                if result:
+                    status.set(result + " · " + gearbox_label(text))
                     snapshot.set(drive_state(text) + datetime.now().strftime(" · %H:%M:%S"))
                     report_link.set(report_url(text))
                 else:
@@ -1015,15 +1044,19 @@ def poll():
     window.after(60, poll)
 
 
+def installer_self_test():
+    with tarfile.open(fileobj=io.BytesIO(payload())) as archive:
+        assert len(archive.getnames()) == 8
+        assert archive.extractfile("nbt_compare").read(4) == b"\x7fELF"
+    assert (ROOT / "reboot" / "nbt_reset").read_bytes().startswith(b"\x7fELF")
+    assert "install-confirmed" in (ROOT / "remote.sh").read_text(encoding="ascii")
+    assert version_key(VERSION) > version_key("v0.0.0-beta")
+    assert installed_version(ZipFile(ROOT / "payload.zip").read("NbtXDrive/NbtXDrive.xml").decode()) == VERSION
+
+
 if __name__ == "__main__":
     if "--self-test" in sys.argv:
-        with tarfile.open(fileobj=io.BytesIO(payload())) as archive:
-            assert len(archive.getnames()) == 8
-            assert archive.extractfile("nbt_compare").read(4) == b"\x7fELF"
-        assert (ROOT / "reboot" / "nbt_reset").read_bytes().startswith(b"\x7fELF")
-        assert "install-confirmed" in (ROOT / "remote.sh").read_text(encoding="ascii")
-        assert version_key(VERSION) > version_key("v0.0.0-beta")
-        assert installed_version(ZipFile(ROOT / "payload.zip").read("NbtXDrive/NbtXDrive.xml").decode()) == VERSION
+        installer_self_test()
         sys.exit(0)
 
     events = queue.Queue()
@@ -1120,19 +1153,17 @@ if __name__ == "__main__":
                             style="Primary.TButton" if action == "install" else "TButton")
         button.pack(side="left", padx=(0, 6), fill="x", expand=action == "install")
         action_buttons[action] = button
-    advanced = ttk.Menubutton(actions, text=tr("More", "Ещё"))
-    advanced_menu = tk.Menu(advanced, tearoff=False)
-    advanced_indices = {}
+    advanced = ttk.Button(actions, text=tr("More", "Ещё"), command=toggle_advanced)
+    advanced.pack(side="right")
+    advanced_panel = ttk.Frame(results, style="Card.TFrame", padding=4)
     for action, label in (("check", tr("Check compatibility again", "Повторная проверка совместимости")),
                           ("verify", tr("Verify files", "Проверить файлы")),
                           ("installer-log", tr("Save installer log", "Сохранить журнал установщика")),
                           ("ssh-access", tr("SSH access…", "Доступ SSH…")),
                           ("report", tr("Request compatibility", "Запрос совместимости"))):
-        advanced_menu.add_command(label=label, command=request_compatibility if action == "report" else
-                                  start_ssh_access if action == "ssh-access" else lambda action=action: start(action))
-        advanced_indices[action] = advanced_menu.index("end")
-    advanced.configure(menu=advanced_menu)
-    advanced.pack(side="right")
+        button = ttk.Button(advanced_panel, text=label, command=lambda action=action: run_advanced(action))
+        button.pack(fill="x")
+        action_buttons[action] = button
 
     strip = ttk.Frame(frame)
     strip.pack(fill="x", pady=(12, 0))

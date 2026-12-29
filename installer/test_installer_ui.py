@@ -58,7 +58,19 @@ class InstallerLayout(unittest.TestCase):
                  patch.object(sys, "argv", ["gui.py"]):
                 # update_idletasks processes only geometry; scheduled startup
                 # update/SSH events are never run.
-                runpy.run_path(str(Path(__file__).with_name("gui.py")), run_name="__main__")
+                ui = runpy.run_path(str(Path(__file__).with_name("gui.py")), run_name="__main__")
+                more = ui["advanced"]
+                panel = ui["advanced_panel"]
+                self.assertFalse(panel.winfo_manager())
+                more.invoke()
+                self.assertEqual(panel.winfo_manager(), "pack")
+                check = ui["action_buttons"]["check"]
+                self.assertEqual(str(check.cget("state")), "disabled")
+                with patch.object(check, "configure", wraps=check.configure) as configure:
+                    ui["refresh_controls"]()
+                    configure.assert_not_called()
+                more.invoke()
+                self.assertFalse(panel.winfo_manager())
             self.assertTrue(seen)
         finally:
             # The mocked mainloop never ran scheduled update/poll callbacks.

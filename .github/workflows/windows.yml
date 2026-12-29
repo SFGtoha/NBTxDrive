@@ -48,12 +48,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          python -m pip install -r installer/requirements-gui.txt
+          python -m pip install -r installer/requirements-qt.txt
           if ($LASTEXITCODE) { exit 1 }
           python -m unittest discover -s installer
           if ($LASTEXITCODE) { exit 1 }
-          ./installer/build_gui.ps1
-          python installer/package_gui.py "$env:VERSION"
+          python installer/qt_self_test.py
+          if ($LASTEXITCODE) { exit 1 }
+          ./installer/build_gui.ps1 -Qt
+          python installer/package_gui.py "$env:VERSION" --qt
       - name: Mac tests and app bundle
         if: runner.os == 'macOS'
         shell: bash

@@ -23,15 +23,19 @@ import tempfile
 subprocess.run([sys.executable, repo / "tools/compatibility.py", "--check"], check=True)
 
 mac = sys.platform == "darwin"
+qt = "--qt" in sys.argv[2:]
+if qt and sys.platform != "win32":
+    raise SystemExit("The Qt packaging option currently targets Windows")
 target = "macos-" + platform.machine() if mac else "windows"
 archive = dist / f"NBTxDrive-{version}-{target}.zip"
 app = "NBTxDrive.app" if mac else "NBTxDrive-Installer-GUI.exe"
+bundle = dist / "NBTxDrive-Installer-GUI" if qt else dist
 files = {"Docs/" + name: repo / name for name in (
     "README.md", "README.ru.md", "CHANGELOG.md", "COMPATIBILITY.md", "VEHICLES.csv",
 )}
 # Preserve the relative links in both guides when the next release is packaged.
 files["Docs/docs/INSTALLER-UX.md"] = repo / "docs/INSTALLER-UX.md"
-for picture in ("installer-v024-en.png","installer-v024-ru.png"):
+for picture in ("installer-v024-en.png", "installer-v024-ru.png", "installer-v031-en.png", "installer-v031-ru.png"):
     files["Docs/images/"+picture] = repo / "images" / picture
 for name in ("NOTICE.md", "LICENSE", "LICENSE.NBT-AAD.md", "LICENSE.iDriveDeck"):
     files["Docs/Licenses/" + name] = repo / name
@@ -69,6 +73,20 @@ for package in packages:
     for item in notices:
         files[f"{third}{package}/{item.name}"] = dep.locate_file(item)
 
+if qt:
+    runtime = bundle / "Docs"
+    if not (runtime / "PySide6" / "plugins" / "platforms" / "qwindows.dll").is_file():
+        raise SystemExit("Qt Windows platform plugin missing")
+    notices = installer / "qt_notices"
+    for name in ("Qt-README.txt", "LGPL-3.0-only.txt", "GPL-3.0-only.txt"):
+        files[third + "Qt/" + name] = notices / name
+    for item in runtime.rglob("*"):
+        if item.is_file():
+            relative = item.relative_to(bundle).as_posix()
+            if relative in files:
+                raise SystemExit(f"Duplicate package file: {relative}")
+            files[relative] = item
+
 with tempfile.TemporaryDirectory() as tmp:
     stage = Path(tmp)
     for name, path in files.items():
@@ -90,7 +108,7 @@ with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([Path(extracted) / app / "Contents/MacOS/NBTxDrive", "--self-test"], check=True)
     else:
         with ZipFile(archive, "w", ZIP_DEFLATED) as output:
-            output.write(dist / app, app)
+            output.write(bundle / app, app)
             for name in files:
                 output.write(stage / name, name)
 with ZipFile(archive) as check:
